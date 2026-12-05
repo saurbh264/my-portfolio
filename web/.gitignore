@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+.DS_Store
+*.local
+.vite
+.playwright-mcp
+*.log
+
+# Media compression log
+scripts/compress-media.log

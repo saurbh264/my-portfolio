@@ -1,0 +1,21 @@
+# Root rules. See web/.gitignore for app-specific rules.
+
+# System and editor files
+.DS_Store
+*.log
+
+# Local tools and deployment files
+.claude/
+deploy/
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Local About Sen model and demo art
+/blender/
+/web/public/models/
+/web/public/textures/
+/web/public/images/
+/web/public/works/covers/
+/web/public/fonts/

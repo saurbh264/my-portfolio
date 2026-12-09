@@ -2,17 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'framer-motion'
 
-const base = import.meta.env.BASE_URL
-const sceneImage = base + 'loader/fuji-autumn.webp'
-const riderImage = base + 'loader/fuji-cyclist.webp'
-const rideSeconds = 2.9
+const base = import.meta.env.BASE_URL + 'loader/'
+const landscape = base + 'fuji-cel-landscape.webp'
+const portrait = base + 'fuji-cel-portrait.webp'
+const foreground = base + 'fuji-cel-maple.webp'
+const riderImage = base + 'fuji-cel-cyclist.webp'
+const rideSeconds = 3.3
 const timeoutMs = 9000
-
-const leaves = [
-  [18, 18, 9, 12, -0.8], [26, 46, 5, 10, -4.1], [35, 16, 6, 14, -4.2],
-  [43, 62, 4, 12, -3.8], [56, 34, 7, 14, -5.5], [66, 53, 6, 10, -2.1],
-  [76, 19, 4, 15, -7.5], [86, 43, 7, 12, -6.1], [91, 67, 5, 15, -6.5],
-] as const
 
 type IntroProps = {
   ready: boolean
@@ -44,7 +40,7 @@ function Cyclist({ moving, onReady, onError }: { moving: boolean; onReady: () =>
     if (!element) return
     const measure = () => {
       const width = element.clientWidth
-      if (width) sweep.set((window.innerWidth + width) / (width * 0.16) * 180 / Math.PI)
+      if (width) sweep.set((window.innerWidth + width) / (width * 0.138) * 180 / Math.PI)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -67,13 +63,14 @@ function Cyclist({ moving, onReady, onError }: { moving: boolean; onReady: () =>
       <motion.div
         className="intro-rider"
         ref={rider}
-        animate={moving ? { y: [0, -1.8, 0], rotate: [0, -0.65, 0.4, 0] } : undefined}
-        transition={{ duration: 0.63, repeat: Infinity, ease: 'easeInOut' }}
+        animate={moving ? { y: [0, -2.5, 0, -1.4, 0], rotate: [0, -0.9, 0.55, -0.45, 0] } : undefined}
+        transition={{ duration: 0.8, repeat: Infinity, ease: 'easeInOut' }}
       >
         <img src={riderImage} alt="" onLoad={onReady} onError={onError} draggable={false} />
         {moving && (
           <>
             <Wheels ride={ride} sweep={sweep} />
+            <span className="intro-dapple" style={{ maskImage: 'url("' + riderImage + '")' }} />
             <div className="intro-dust">
               {[0, 1, 2, 3].map((i) => (
                 <motion.i
@@ -94,6 +91,7 @@ function Intro({ ready, progress, reduced, onDismiss, onArtworkReady, onArtworkF
   const dialog = useRef<HTMLDialogElement>(null)
   const focusAfterSkip = useRef(false)
   const [landscapeLoaded, setLandscapeLoaded] = useState(false)
+  const [portraitFailed, setPortraitFailed] = useState(false)
   const [riderLoaded, setRiderLoaded] = useState(false)
   const artworkReady = landscapeLoaded && riderLoaded
 
@@ -129,29 +127,31 @@ function Intro({ ready, progress, reduced, onDismiss, onArtworkReady, onArtworkF
       transition={{ duration: reduced ? 0 : 0.48, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="intro-art" data-complete={artworkReady} aria-hidden="true">
-        <motion.img
-          className="intro-landscape"
-          src={sceneImage}
-          alt=""
-          onLoad={() => setLandscapeLoaded(true)}
-          onError={() => onArtworkFailed(true)}
-          initial={false}
-          animate={reduced ? undefined : { scale: [1.025, 1.08, 1.025], x: ['0%', '-0.8%', '0%'] }}
-          transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-          draggable={false}
-        />
-        <div className="intro-lake-glow" />
-        <Cyclist moving={artworkReady && !reduced} onReady={() => setRiderLoaded(true)} onError={() => onArtworkFailed(true)} />
-        {leaves.map(([x, y, size, duration, delay], index) => (
-          <motion.i
-            key={x}
-            className="intro-leaf"
-            style={{ left: x + '%', top: y + '%', width: size }}
-            animate={reduced ? undefined : { x: [52, 0, -88], y: [-42, 4, 76], rotate: [10, 123, 265], opacity: [0, 0.8, 0] }}
-            transition={{ duration, delay, repeat: Infinity, ease: 'linear' }}
-            initial={{ opacity: reduced ? 0.3 : 0, rotate: 18 * index }}
+        <picture className="intro-backdrop">
+          {!portraitFailed && <source media="(max-aspect-ratio: 3/4)" srcSet={portrait} />}
+          <img
+            className="intro-landscape"
+            src={landscape}
+            alt=""
+            onLoad={() => setLandscapeLoaded(true)}
+            onError={(event) => {
+              if (event.currentTarget.currentSrc.endsWith('fuji-cel-portrait.webp')) setPortraitFailed(true)
+              else onArtworkFailed(true)
+            }}
+            draggable={false}
           />
-        ))}
+        </picture>
+        <div className="intro-lake-glow">
+          <i /><i /><i /><i /><i />
+        </div>
+        <div className="intro-birds">
+          <i /><i /><i />
+        </div>
+        <Cyclist moving={artworkReady && !reduced} onReady={() => setRiderLoaded(true)} onError={() => onArtworkFailed(true)} />
+        <img className="intro-maple" src={foreground} alt="" decoding="async" draggable={false} />
+        <div className="intro-leaves">
+          <i /><i /><i /><i /><i /><i /><i /><i /><i />
+        </div>
       </div>
 
       <header className="intro-caption">

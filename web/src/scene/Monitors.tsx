@@ -4,6 +4,7 @@ import type { MotionValue } from 'framer-motion'
 import { CanvasTexture, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from 'three'
 import { ABOUT, RESUME } from '../data/profile'
 import { Part } from './Workstation'
+import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
 
 type Display = 'about' | 'development' | 'terrain' | 'resume'
 
@@ -60,6 +61,7 @@ function displayTexture(display: Display) {
 
   switch (display) {
     case 'about': {
+      const lastSpace = ABOUT.name.lastIndexOf(' ')
       const glow = ctx.createRadialGradient(805, 318, 1, 805, 318, 242)
       glow.addColorStop(0, '#304f7880')
       glow.addColorStop(1, '#304f7800')
@@ -72,8 +74,8 @@ function displayTexture(display: Display) {
       ctx.fillRect(765, 275, 78, 3)
       ctx.font = '600 65px system-ui, sans-serif'
       ctx.fillStyle = INK
-      ctx.fillText('Saurabh Kumar', 64, 252)
-      ctx.fillText('Sonkar', 64, 326)
+      ctx.fillText(ABOUT.name.slice(0, lastSpace), 64, 252)
+      ctx.fillText(ABOUT.name.slice(lastSpace + 1), 64, 326)
       ctx.font = '30px system-ui, sans-serif'
       ctx.fillStyle = MUTED
       ctx.fillText(ABOUT.role, 68, 385)
@@ -158,31 +160,74 @@ function displayTexture(display: Display) {
   return texture
 }
 
+function glassTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 288
+  const ctx = canvas.getContext('2d')!
+  const base = ctx.createLinearGradient(0, 0, 512, 288)
+  base.addColorStop(0, '#10151f')
+  base.addColorStop(0.47, '#202b3c')
+  base.addColorStop(1, '#151824')
+  ctx.fillStyle = base
+  ctx.fillRect(0, 0, 512, 288)
+
+  const reflection = ctx.createRadialGradient(278, 147, 0, 278, 147, 248)
+  reflection.addColorStop(0, '#9dc7dcbb')
+  reflection.addColorStop(0.58, '#80a5bd61')
+  reflection.addColorStop(1, '#80a5bd00')
+  ctx.fillStyle = reflection
+  ctx.fillRect(30, 145, 452, 1)
+
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
+}
+
 const DISPLAYS = [
   { panel: 'development', position: [-0.81, 1.31, 0.02], width: 0.70, height: 0.41, angle: 0.29 },
-  { panel: 'about', position: [0.02, 1.39, -0.11], width: 0.94, height: 0.54, angle: 0 },
+  CENTER_DISPLAY,
   { panel: 'terrain', position: [0.85, 1.38, 0.02], width: 0.70, height: 0.41, angle: -0.31 },
 ] as const
 
-function Monitor({ panel, position, width, height, angle, progress, onReady }: typeof DISPLAYS[number] & {
+type MonitorMotion = {
   progress: MotionValue<number>
+  entry: MotionValue<number>
   onReady: () => void
-}) {
+}
+
+function Monitor({ panel, position, width, height, angle, progress, entry, onReady }: typeof DISPLAYS[number] & MonitorMotion) {
   const texture = useMemo(() => displayTexture(panel), [panel])
   const resume = useMemo(() => panel === 'development' ? displayTexture('resume') : null, [panel])
+  const glass = useMemo(() => panel === 'about' ? glassTexture() : null, [panel])
   const currentDisplay = useRef<MeshBasicMaterial>(null)
   const resumeDisplay = useRef<MeshBasicMaterial>(null)
+  const glassDisplay = useRef<MeshBasicMaterial>(null)
   const ready = useRef(false)
   const standHeight = position[1] - 0.82 - height * 0.35
 
-  useEffect(() => () => { texture.dispose(); resume?.dispose() }, [texture, resume])
+  useEffect(() => () => {
+    texture.dispose()
+    resume?.dispose()
+    glass?.dispose()
+  }, [texture, resume, glass])
+
   useFrame(() => {
     const t = progress.get()
+    const reveal = entry.get()
     if (currentDisplay.current) {
       const intensity = panel === 'development'
         ? 0.9 * (1 - MathUtils.smoothstep(t, 0.20, 0.41))
         : MathUtils.lerp(1, 0.085, MathUtils.smoothstep(t, 0.28, 0.89))
-      currentDisplay.current.color.setScalar(intensity)
+      const power = panel === 'about'
+        ? 1
+        : MathUtils.lerp(0.035, 1, MathUtils.smoothstep(reveal, panel === 'development' ? 0.52 : 0.64, 0.96))
+      currentDisplay.current.color.setScalar(intensity * power)
+    }
+    if (glassDisplay.current) {
+      const opacity = 1 - MathUtils.smoothstep(reveal, 0.30, 0.69)
+      glassDisplay.current.opacity = opacity
+      glassDisplay.current.visible = opacity > 0
     }
     if (resumeDisplay.current) resumeDisplay.current.opacity = MathUtils.smoothstep(t, 0.38, 0.65)
   })
@@ -191,19 +236,25 @@ function Monitor({ panel, position, width, height, angle, progress, onReady }: t
     <group position={position} rotation={[0, angle, 0]}>
       <Part size={[width, height, 0.052]} radius={0.017} color="#222a37" metalness={0.58} castShadow />
       <Part size={[width - 0.018, height - 0.018, 0.012]} at={[0, 0, 0.026]} radius={0.01} color="#0b1019" />
-      <mesh position={[0, 0.002, 0.033]}
+      <mesh position={[0, 0.002, SCREEN_DEPTH]}
         onAfterRender={() => {
           if (panel === 'about' && !ready.current) {
             ready.current = true
             queueMicrotask(onReady)
           }
         }}>
-        <planeGeometry args={[width - 0.033, height - 0.034]} />
+        <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
         <meshBasicMaterial ref={currentDisplay} map={texture} toneMapped={false} />
       </mesh>
+      {glass && (
+        <mesh position={[0, 0.002, SCREEN_DEPTH + 0.001]}>
+          <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
+          <meshBasicMaterial ref={glassDisplay} map={glass} toneMapped={false} transparent depthWrite={false} />
+        </mesh>
+      )}
       {resume && (
-        <mesh position={[0, 0.002, 0.034]}>
-          <planeGeometry args={[width - 0.033, height - 0.034]} />
+        <mesh position={[0, 0.002, SCREEN_DEPTH + 0.001]}>
+          <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
           <meshBasicMaterial ref={resumeDisplay} map={resume} toneMapped={false} transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
@@ -219,6 +270,6 @@ function Monitor({ panel, position, width, height, angle, progress, onReady }: t
   )
 }
 
-export function Monitors(props: { progress: MotionValue<number>; onReady: () => void }) {
+export function Monitors(props: MonitorMotion) {
   return DISPLAYS.map((display) => <Monitor key={display.panel} {...display} {...props} />)
 }

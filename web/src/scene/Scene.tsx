@@ -4,6 +4,7 @@ import type { MotionValue } from 'framer-motion'
 import { MathUtils, PCFShadowMap, Vector3, type PerspectiveCamera } from 'three'
 import { Monitors } from './Monitors'
 import Workstation from './Workstation'
+import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
 
 const wallVertex = `
   varying vec2 wallPoint;
@@ -37,21 +38,30 @@ const wallFragment = `
 
 const HERO_POSITION = new Vector3(-0.53, 1.65, 4.12)
 const HERO_TARGET = new Vector3(0.02, 1.04, 0.06)
+const GLASS_TARGET = new Vector3(...CENTER_DISPLAY.position)
+GLASS_TARGET.z += SCREEN_DEPTH
+const GLASS_POSITION = GLASS_TARGET.clone()
+GLASS_POSITION.z += 0.72
 const RESUME_POSITION = new Vector3(-0.49, 1.42, 1.24)
 const RESUME_TARGET = new Vector3(-0.81, 1.3, 0.035)
 
-function CameraRig({ progress }: { progress: MotionValue<number> }) {
+type StageMotion = { progress: MotionValue<number>; entry: MotionValue<number> }
+
+function CameraRig({ progress, entry }: StageMotion) {
   const invalidate = useThree((state) => state.invalidate)
   const aim = useMemo(() => new Vector3(), [])
 
-  useEffect(() => progress.on('change', () => {
-    if (!document.hidden) invalidate()
-  }), [invalidate, progress])
   useEffect(() => {
     const redraw = () => { if (!document.hidden) invalidate() }
+    const stopScroll = progress.on('change', redraw)
+    const stopEntry = entry.on('change', redraw)
     document.addEventListener('visibilitychange', redraw)
-    return () => document.removeEventListener('visibilitychange', redraw)
-  }, [invalidate])
+    return () => {
+      stopScroll()
+      stopEntry()
+      document.removeEventListener('visibilitychange', redraw)
+    }
+  }, [entry, invalidate, progress])
 
   useFrame(({ camera: activeCamera, size }) => {
     const camera = activeCamera as PerspectiveCamera
@@ -61,6 +71,7 @@ function CameraRig({ progress }: { progress: MotionValue<number> }) {
     const portrait = aspect < 1.13
     const short = height < 600
     const t = MathUtils.smoothstep(progress.get(), 0, 1)
+    const reveal = entry.get()
 
     aim.lerpVectors(HERO_TARGET, RESUME_TARGET, t)
     camera.position.lerpVectors(HERO_POSITION, RESUME_POSITION, t)
@@ -76,6 +87,17 @@ function CameraRig({ progress }: { progress: MotionValue<number> }) {
       aim.set(0.05, 1.17, 0.09)
     }
 
+    if (reveal < 1) {
+      camera.position.lerp(GLASS_POSITION, 1 - reveal)
+      aim.lerp(GLASS_TARGET, 1 - reveal)
+      const glassWidth = CENTER_DISPLAY.width - SCREEN_INSET.width
+      const glassHeight = CENTER_DISPLAY.height - SCREEN_INSET.height
+      const glassFit = Math.min(glassWidth, glassHeight * aspect) * 0.92
+      fitWidth = MathUtils.lerp(glassFit, fitWidth, reveal)
+      screenX *= reveal
+      screenY *= reveal
+    }
+
     camera.fov = MathUtils.radToDeg(2 * Math.atan((fitWidth / aspect) / (2 * camera.position.distanceTo(aim))))
     camera.lookAt(aim)
     camera.setViewOffset(width, height, -screenX * width, screenY * height, width, height)
@@ -84,7 +106,7 @@ function CameraRig({ progress }: { progress: MotionValue<number> }) {
   return null
 }
 
-type StageProps = { progress: MotionValue<number>; onReady: () => void; onFailure: () => void }
+type StageProps = StageMotion & { onReady: () => void; onFailure: () => void }
 
 function Room({ onFailure }: Pick<StageProps, 'onFailure'>) {
   const gl = useThree((state) => state.gl)
@@ -109,7 +131,7 @@ function Room({ onFailure }: Pick<StageProps, 'onFailure'>) {
       <hemisphereLight color="#c9d9fc" groundColor="#716772" intensity={1.36} />
       <directionalLight position={[-1.4, 5, 2.8]} color="#e4edff" intensity={1.16}
         castShadow shadow-mapSize={[1024, 1024]} shadow-normalBias={0.018} shadow-bias={-0.00025}
-        shadow-radius={3.6}
+        shadow-radius={3.6} shadow-autoUpdate={false} shadow-needsUpdate
         shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-bottom={-2.2} shadow-camera-top={2.2} />
       <pointLight position={[1.09, 1.74, -0.17]} color="#ffc18a" intensity={6.25} distance={2.5} />
       <pointLight position={[0.48, 1.88, -0.67]} color="#968aff" intensity={1.55} distance={2.4} />
@@ -118,16 +140,16 @@ function Room({ onFailure }: Pick<StageProps, 'onFailure'>) {
   )
 }
 
-export default function Scene({ progress, onReady, onFailure }: StageProps) {
+export default function Scene({ progress, entry, onReady, onFailure }: StageProps) {
   return (
     <Canvas camera={{ near: 0.045, far: 38 }} frameloop="demand" dpr={[1, 1.4]}
       gl={{ antialias: true, alpha: false, stencil: false }}
       shadows={{ type: PCFShadowMap }}
     >
-      <CameraRig progress={progress} />
+      <CameraRig progress={progress} entry={entry} />
       <Room onFailure={onFailure} />
       <Workstation />
-      <Monitors progress={progress} onReady={onReady} />
+      <Monitors progress={progress} entry={entry} onReady={onReady} />
     </Canvas>
   )
 }

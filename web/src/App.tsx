@@ -1,29 +1,72 @@
 import { Component, lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
 import LoadingScreen from './ui/LoadingScreen'
+import useWorkstationEntry from './ui/useWorkstationEntry'
 import { ABOUT } from './data/profile'
 import './workstation.css'
 
 const Scene = lazy(() => import('./scene/Scene'))
-const travelMode = '(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)'
+const travelMode = mediaQuery('(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)')
+const reducedMotionMode = mediaQuery('(prefers-reduced-motion: reduce)')
 const surnameAt = ABOUT.name.lastIndexOf(' ')
-const finishIntro = () => {}
+const chapters = [
+  ['#resume', 'Résumé'],
+  ['#projects', 'Selected work'],
+  ['#skills', 'Skills'],
+  ['#achievements', 'Achievements'],
+  ['#contact', 'Contact'],
+] as const
 
-function subscribeToTravel(callback: () => void) {
-  const mode = window.matchMedia(travelMode)
-  mode.addEventListener('change', callback)
-  return () => mode.removeEventListener('change', callback)
+function mediaQuery(query: string) {
+  return {
+    matches: () => window.matchMedia(query).matches,
+    subscribe(callback: () => void) {
+      const mode = window.matchMedia(query)
+      mode.addEventListener('change', callback)
+      return () => mode.removeEventListener('change', callback)
+    },
+  }
 }
 
-function allowsTravel() {
-  return window.matchMedia(travelMode).matches
+function ChapterNavigation() {
+  const [open, setOpen] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
+
+  return (
+    <nav className="setup-navigation" aria-label="Portfolio"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false)
+          toggle.current?.focus()
+        }
+      }}>
+      <button ref={toggle} type="button" className="setup-nav-toggle" aria-expanded={open}
+        aria-controls="setup-chapters" onClick={() => setOpen((value) => !value)}>
+        Chapters <span aria-hidden="true">{open ? '−' : '+'}</span>
+      </button>
+      <ul id="setup-chapters" className="setup-chapters" data-open={open}>
+        {chapters.map(([href, title]) => (
+          <li key={href}><a href={href} onClick={() => setOpen(false)}>{title}</a></li>
+        ))}
+      </ul>
+    </nav>
+  )
 }
 
-function Hero({ innerRef, travel }: { innerRef: Ref<HTMLElement>; travel: boolean }) {
+function Hero({ innerRef, travel, entry }: {
+  innerRef: Ref<HTMLElement>
+  travel: boolean
+  entry: MotionValue<number>
+}) {
+  const identityY = useTransform(entry, [0.15, 0.88], [9, 0])
+
   return (
     <section className="setup-hero" ref={innerRef} data-travel={travel} id="top" tabIndex={-1}>
       <div className="setup-hero-frame">
@@ -32,18 +75,15 @@ function Hero({ innerRef, travel }: { innerRef: Ref<HTMLElement>; travel: boolea
             <span className="setup-glyph" aria-hidden="true"><i /><i /><i /></span>
             The Setup
           </a>
-          <nav aria-label="Portfolio">
-            <a href="#projects">Selected work</a>
-            <a href="#contact">Contact</a>
-          </nav>
+          <ChapterNavigation />
         </header>
-        <div className="setup-identity">
+        <motion.div className="setup-identity" style={{ y: identityY }}>
           <p className="setup-location">{ABOUT.location}</p>
           <h1>{ABOUT.name.slice(0, surnameAt)} <span>{ABOUT.name.slice(surnameAt + 1)}</span></h1>
           <p className="setup-role">{ABOUT.role}</p>
           {ABOUT.paragraphs.map((paragraph) => <p className="setup-bio" key={paragraph}>{paragraph}</p>)}
           <a className="setup-action" href="#resume">View résumé <span aria-hidden="true">↓</span></a>
-        </div>
+        </motion.div>
         <div className="setup-caption">
           <span>{ABOUT.edition}</span>
           <span>{ABOUT.interests}</span>
@@ -73,15 +113,16 @@ export default function App() {
   const [sceneStatus, setSceneStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const onSceneReady = useCallback(() => setSceneStatus((status) => status === 'failed' ? status : 'ready'), [])
   const onSceneFailure = useCallback(() => setSceneStatus('failed'), [])
-  const reducedMotion = useReducedMotion()
-  const wide = useSyncExternalStore(subscribeToTravel, allowsTravel)
+  const reducedMotion = useSyncExternalStore(reducedMotionMode.subscribe, reducedMotionMode.matches)
+  const wide = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
   const travel = wide && !reducedMotion && sceneStatus === 'ready'
 
   const heroRef = useRef<HTMLElement>(null)
-  const { scrollYProgress: heroProgress } = useScroll({
+  const { scrollY, scrollYProgress: heroProgress } = useScroll({
     target: heroRef,
     offset: ['start start', 'end start'],
   })
+  const { entry, entered, finishIntro } = useWorkstationEntry(sceneStatus === 'ready', reducedMotion, scrollY)
   const cameraProgress = useTransform(heroProgress, [0.17, 0.67], [0, travel ? 1 : 0])
   const heroShade = useTransform(heroProgress, [0.37, 0.63], [1, 0])
   const roomDim = useTransform(heroProgress, travel ? [0.59, 0.86] : [0.63, 1], [0, 1])
@@ -97,13 +138,13 @@ export default function App() {
     <>
       <LoadingScreen sceneReady={sceneStatus !== 'loading'} onFinished={finishIntro} />
 
-      <div className="setup-stage" data-scene={sceneStatus} aria-hidden="true">
+      <div className="setup-stage" data-scene={sceneStatus} data-entered={entered} aria-hidden="true">
         <div className="setup-fallback"><i /><i /><i /></div>
         {sceneStatus !== 'failed' && (
           <div className="setup-render">
             <SceneBoundary onFailure={onSceneFailure}>
               <Suspense fallback={null}>
-                <Scene progress={cameraProgress} onReady={onSceneReady} onFailure={onSceneFailure} />
+                <Scene progress={cameraProgress} entry={entry} onReady={onSceneReady} onFailure={onSceneFailure} />
               </Suspense>
             </SceneBoundary>
           </div>
@@ -115,7 +156,7 @@ export default function App() {
       <motion.div className="glass-rail" style={reducedMotion ? { opacity: 0 } : { opacity: railOpacity }} aria-hidden="true" />
 
       <main className="content" data-reduced={Boolean(reducedMotion)}>
-        <Hero innerRef={heroRef} travel={travel} />
+        <Hero innerRef={heroRef} travel={travel} entry={entry} />
         <Resume />
         <Works innerRef={worksRef} />
         <Credentials />

@@ -49,20 +49,20 @@ GLASS_TARGET.z += SCREEN_DEPTH
 const GLASS_POSITION = GLASS_TARGET.clone()
 GLASS_POSITION.z += 0.72
 
-function pose(eye: [number, number, number], target: [number, number, number], width: number, previewHeight: number,
+function pose(eye: [number, number, number], target: [number, number, number], width: number,
   offset: number, warmth = 0) {
-  return { eye: new Vector3(...eye), aim: new Vector3(...target), width, previewHeight, offset, warmth }
+  return { eye: new Vector3(...eye), aim: new Vector3(...target), width, offset, warmth }
 }
 
 const POSES: Record<SceneName, ReturnType<typeof pose>> = {
-  about: pose([-0.53, 1.65, 4.12], [0.02, 1.04, 0.06], 4.75, 1.06, 0.137),
-  resume: pose([-0.49, 1.42, 1.28], [-0.81, 1.30, 0.035], 1.65, 0.64, 0.225, 0.05),
-  vision: pose([-0.64, 1.49, 1.53], [-0.81, 1.26, 0.04], 1.78, 0.63, 0.21, 0.03),
-  retrieval: pose([0.10, 1.52, 1.59], [0.02, 1.32, -0.04], 2.06, 0.76, 0.205),
-  voice: pose([0.55, 1.49, 1.61], [0.85, 1.31, 0.04], 1.84, 0.69, 0.201, 0.1),
-  skills: pose([-0.66, 1.26, 2.04], [-0.83, 0.94, 0.06], 2.85, 1.34, 0.195, 0.12),
-  achievements: pose([0.12, 1.52, 1.65], [0.02, 1.32, -0.05], 2.08, 0.79, 0.21, 1),
-  contact: pose([0.43, 1.59, 3.86], [0.13, 1.08, 0.04], 4.7, 1.03, 0.135, 0.52),
+  about: pose([-0.53, 1.65, 4.12], [0.02, 1.04, 0.06], 4.75, 0.137),
+  resume: pose([-0.49, 1.42, 1.28], [-0.81, 1.30, 0.035], 1.65, 0.225, 0.05),
+  vision: pose([-0.64, 1.49, 1.53], [-0.81, 1.26, 0.04], 1.78, 0.21, 0.03),
+  retrieval: pose([0.10, 1.52, 1.59], [0.02, 1.32, -0.04], 2.06, 0.205),
+  voice: pose([0.55, 1.49, 1.61], [0.85, 1.31, 0.04], 1.84, 0.201, 0.1),
+  skills: pose([-0.66, 1.26, 2.04], [-0.83, 0.94, 0.06], 2.85, 0.195, 0.12),
+  achievements: pose([0.12, 1.52, 1.65], [0.02, 1.32, -0.05], 2.08, 0.21, 1),
+  contact: pose([0.43, 1.59, 3.86], [0.13, 1.08, 0.04], 4.7, 0.135, 0.52),
 }
 
 type StageMotion = { view: MotionValue<StoryView>; entry: MotionValue<number> }
@@ -71,25 +71,23 @@ type StageProps = StageMotion & {
   light: MotionValue<number>
   demos: MotionValue<DemoReadout>
   ambient: boolean
-  compact: boolean
   onReady: () => void
   onFailure: () => void
 }
 
 const AMBIENT_STAGES = new Set<SceneName>(['about', 'resume', 'vision', 'skills', 'contact'])
 
-function RenderSchedule({ view, entry, light, demos, ambient, compact }: Omit<StageProps, 'onReady' | 'onFailure'>) {
+function RenderSchedule({ view, entry, light, demos, ambient }: Omit<StageProps, 'onReady' | 'onFailure'>) {
   const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
     let ticker: number | undefined
     const redraw = () => { if (!document.hidden) invalidate() }
     const sync = () => {
-      const { from, to, frame } = view.get()
-      const visible = !frame || (frame.right > frame.left && frame.bottom > Math.max(64, frame.top) && frame.top < window.innerHeight)
-      const running = ambient && !document.hidden && visible && entry.get() > 0.78
+      const { from, to } = view.get()
+      const running = ambient && !document.hidden && entry.get() > 0.78
         && (AMBIENT_STAGES.has(from.name) || AMBIENT_STAGES.has(to.name))
-      if (running && ticker === undefined) ticker = window.setInterval(redraw, 1000 / (compact ? 18 : 24))
+      if (running && ticker === undefined) ticker = window.setInterval(redraw, 1000 / 24)
       if (!running && ticker !== undefined) {
         window.clearInterval(ticker)
         ticker = undefined
@@ -106,7 +104,7 @@ function RenderSchedule({ view, entry, light, demos, ambient, compact }: Omit<St
       window.clearInterval(ticker)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [ambient, compact, demos, entry, invalidate, light, view])
+  }, [ambient, demos, entry, invalidate, light, view])
 
   return null
 }
@@ -120,14 +118,11 @@ function CameraRig({ view, entry }: StageMotion) {
     const width = Math.max(1, size.width)
     const height = Math.max(1, size.height)
     const aspect = width / height
-    const portrait = aspect < 1.13
-    const short = height < 600
     const shot = view.get()
     const reveal = entry.get()
     if (last.current?.view === shot && last.current.reveal === reveal && last.current.width === width && last.current.height === height) return
     last.current = { view: shot, reveal, width, height }
-    const { from, to, mix, frame } = shot
-    if (frame && (frame.right <= frame.left || frame.bottom <= frame.top)) return
+    const { from, to, mix } = shot
     const t = MathUtils.smoothstep(mix, 0, 1)
     const origin = POSES[from.name]
     const destination = POSES[to.name]
@@ -135,25 +130,7 @@ function CameraRig({ view, entry }: StageMotion) {
     camera.position.lerpVectors(origin.eye, destination.eye, t)
     let fitWidth = MathUtils.lerp(origin.width, destination.width, t)
     let screenX = MathUtils.lerp(origin.offset, destination.offset, t)
-    let screenY = 0.025
-
-    if (to.name === 'about' && portrait) {
-      fitWidth = MathUtils.mapLinear(MathUtils.clamp(width, 360, 880), 360, 880, 2.15, 3.15)
-      screenX = MathUtils.mapLinear(MathUtils.clamp(width, 360, 620), 360, 620, 0.085, 0.025)
-      screenY = width <= 620 ? 0.225 : 0.2
-      camera.position.set(-0.35, 1.58, 3.4)
-      aim.set(0.05, 1.17, 0.09)
-    } else if (to.name === 'about' && short) {
-      fitWidth = 4.87
-      screenX = 0.15
-    } else if (frame && to.name !== 'about') {
-      const frameWidth = frame.right - frame.left
-      const frameAspect = frameWidth / (frame.bottom - frame.top)
-      const desiredWidth = Math.max(destination.width * 0.66, destination.previewHeight * frameAspect)
-      fitWidth = desiredWidth * width / frameWidth
-      screenX = (frame.left + frame.right) / (2 * width) - 0.5
-      screenY = 0.5 - (frame.top + frame.bottom) / (2 * height)
-    }
+    const screenY = 0.025 * reveal
 
     if (reveal < 1) {
       camera.position.lerp(GLASS_POSITION, 1 - reveal)
@@ -163,7 +140,6 @@ function CameraRig({ view, entry }: StageMotion) {
       const glassFit = Math.min(glassWidth, glassHeight * aspect) * 0.92
       fitWidth = MathUtils.lerp(glassFit, fitWidth, reveal)
       screenX *= reveal
-      screenY *= reveal
     }
 
     camera.fov = MathUtils.radToDeg(2 * Math.atan((fitWidth / aspect) / (2 * camera.position.distanceTo(aim))))
@@ -225,13 +201,13 @@ function Room({ onFailure, view, light }: Pick<StageProps, 'onFailure' | 'view' 
   )
 }
 
-export default function Scene({ view, entry, light, demos, ambient, compact, onReady, onFailure }: StageProps) {
+export default function Scene({ view, entry, light, demos, ambient, onReady, onFailure }: StageProps) {
   return (
-    <Canvas camera={{ near: 0.045, far: 38 }} frameloop="demand" dpr={[1, compact ? 1.25 : 1.4]}
+    <Canvas camera={{ near: 0.045, far: 38 }} frameloop="demand" dpr={[1, 1.4]}
       gl={{ antialias: true, alpha: false, stencil: false }}
       shadows={{ type: PCFShadowMap }}
     >
-      <RenderSchedule view={view} entry={entry} light={light} demos={demos} ambient={ambient} compact={compact} />
+      <RenderSchedule view={view} entry={entry} light={light} demos={demos} ambient={ambient} />
       <CameraRig view={view} entry={entry} />
       <Room onFailure={onFailure} view={view} light={light} />
       <Workstation ambient={ambient} light={light} />

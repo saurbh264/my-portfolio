@@ -1,11 +1,9 @@
 import { ACHIEVEMENTS, SKILLS } from '../data/credentials'
-import ChapterVisual from './ChapterVisual'
 
 function Skills({ active }: { active: number }) {
   return (
     <section className="setup-chapter hardware-chapter" id="skills" data-scene-cue="skills"
       aria-labelledby="skills-title" tabIndex={-1}>
-      <ChapterVisual scene="skills" />
       <div className="chapter-content">
         <header className="chapter-intro">
           <h2 id="skills-title">Technical skills</h2>
@@ -36,7 +34,6 @@ function Achievements() {
   return (
     <section className="setup-chapter awards-chapter" id="achievements" data-scene-cue="achievements"
       aria-labelledby="achievements-title" tabIndex={-1}>
-      <ChapterVisual scene="achievements" />
       <div className="chapter-content">
         <header className="chapter-intro"><h2 id="achievements-title">Competition results</h2></header>
         <article className="awards-feature">

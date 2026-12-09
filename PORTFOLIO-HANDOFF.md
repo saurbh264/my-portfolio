@@ -18,15 +18,16 @@ The frozen Fuji intro keeps its original artwork, animation, Skip, Escape, timeo
 | Contact | The camera returns to a wide view with the invitation on the right display. Email, GitHub, LinkedIn, desk controls, the Fuji credit, and Back to top are available in the footer. |
 | Desk controls | Lighting can follow the chapter or use a warm or cool setting. Pause motion and the reversible custom cursor are accessible from the header and footer. System reduced motion takes precedence. |
 
-Compact layouts give each chapter an inline preview of the same room. The preview sits between normal page content and the fixed chapter navigation. The CSS fallback responds to lighting controls and the HTML demos and navigation remain usable.
+Phones, touch tablets, and compact viewports use a still captured from the workstation in the hero. The three interactive exhibits are styled as monitor panels and remain in the reading flow. These layouts keep native scrolling and skip the WebGL download. The Desk lighting setting changes the hero lighting, and the cursor trail appears on fine-pointer devices when motion is enabled.
 
 ## Implementation
 
 Frontend paths are relative to `web/`.
 
 - `src/App.tsx` owns the page, scene readiness, desk preferences, and shared demo readouts. `src/ui/useWorkstationEntry.ts` coordinates the receiving handoff and initial fragment navigation.
-- `src/ui/usePortfolioStory.ts` measures the semantic chapter anchors. A single scroll observer publishes the active chapter, the adjoining camera poses, the transition progress, and the compact preview frame. `src/scene/story.ts` holds the shared types and chapter labels.
-- `src/scene/Scene.tsx` owns the camera poses, room lighting, and R3F demand rendering. Ambient frames run at up to 24 Hz on wide layouts and 18 Hz on compact layouts when the relevant scene is visible. The schedule pauses in a hidden tab and under reduced motion or visitor pause.
+- `src/ui/usePortfolioStory.ts` measures the semantic chapter anchors. A single scroll observer publishes the active chapter, the adjoining camera poses, and the transition progress. `src/scene/story.ts` holds the shared types and chapter labels.
+- `src/scene/Scene.tsx` owns the camera poses, room lighting, and R3F demand rendering. Ambient frames run at up to 24 Hz on cinematic layouts. The schedule pauses in a hidden tab and under reduced motion or visitor pause.
+- `src/ui/NeonCursor.tsx` paints the pointer trail in a transparent 2D canvas. The canvas stops redrawing once the trail fades, and the native cursor remains responsible for hit targeting and text selection.
 - `src/scene/Workstation.tsx` builds the desk, monitors' surroundings, PC, and accessories. `src/scene/CoffeeMotion.tsx` draws the steam and coffee surface ripples procedurally. `src/scene/Monitors.tsx` paints the screen graphics and updates their textures when the chapter or demo readout changes.
 - `src/ui/ProjectArtifact.tsx` owns the interactive exhibits. Their shared readouts live in `src/data/demoReadout.ts`. `src/ui/Works.tsx` opens the native dialog immediately and loads the Markdown renderer on demand.
 - `src/data/profile.ts`, `src/data/credentials.ts`, `src/data/works.ts`, and `src/content/works/` contain the portfolio facts and case studies. The public SAARTHI team repository remains available alongside the résumé repository link.

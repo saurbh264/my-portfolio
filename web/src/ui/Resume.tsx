@@ -1,10 +1,8 @@
 import { RESUME } from '../data/profile'
-import ChapterVisual from './ChapterVisual'
 
 export default function Resume({ active }: { active: number }) {
   return (
     <section className="setup-chapter resume" id="resume" data-scene-cue="resume" aria-labelledby="resume-title" tabIndex={-1}>
-      <ChapterVisual scene="resume" />
       <div className="chapter-content">
         <header className="chapter-intro">
           <p className="chapter-label">Career timeline</p>

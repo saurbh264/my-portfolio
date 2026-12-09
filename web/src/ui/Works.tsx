@@ -3,7 +3,6 @@ import { WORKS, type WorkListItem } from '../data/works'
 import { getWorkDoc } from '../data/workDocs'
 import type { DemoReadout } from '../data/demoReadout'
 import ProjectArtifact from './ProjectArtifact'
-import ChapterVisual from './ChapterVisual'
 import type { SceneName } from '../scene/story'
 
 const CaseStudyMarkdown = lazy(() => import('./CaseStudyMarkdown').catch(() => ({
@@ -70,7 +69,6 @@ export default function Works({ active, reduced, onDemoChange }: {
           <article className="work-exhibit" id={'project-' + item.id} key={item.id} data-project={item.id}
             data-scene-cue={index === 0 ? undefined : item.id}
             aria-labelledby={'title-' + item.id} tabIndex={-1}>
-            <ChapterVisual scene={item.id} />
             <div className="chapter-content">
               <p className="exhibit-meta">{item.category}</p>
               <h3 id={'title-' + item.id}>{item.name}</h3>

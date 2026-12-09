@@ -1,12 +1,10 @@
 import { CONTACT } from '../data/profile'
-import ChapterVisual from './ChapterVisual'
 import DeskControls, { type DeskControlsProps } from './DeskControls'
 
 export default function Footer({ settings }: { settings: DeskControlsProps }) {
   return (
     <footer className="setup-chapter site-footer" id="contact" data-scene-cue="contact"
       aria-labelledby="contact-title" tabIndex={-1}>
-      <ChapterVisual scene="contact" />
       <div className="chapter-content">
         <header className="footer-contact chapter-intro">
           <h2 id="contact-title">Let’s talk.</h2>

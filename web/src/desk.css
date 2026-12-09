@@ -130,10 +130,6 @@
   background: radial-gradient(ellipse at 73% 40%, var(--fallback-light), #161a25 56%, #101218 85%);
 }
 
-.setup-page:not([data-scene='ready']):is([data-lighting='warm'], [data-lighting='cool']) .chapter-visual {
-  background: radial-gradient(ellipse at center, var(--fallback-light), #151923 82%);
-}
-
 .setup-page:not([data-scene='ready']):is([data-lighting='warm'], [data-lighting='cool']) .setup-fallback i:nth-child(2)::before {
   background: var(--desk-color);
   box-shadow: 0 0 14px var(--desk-color);
@@ -144,6 +140,16 @@ html:has(.setup-page[data-motion='paused']) { scroll-behavior: auto; }
 .setup-page[data-motion='paused'] .setup-fallback i:nth-child(2)::before { animation: none; }
 .setup-page[data-motion='paused'] :is(.setup-render, .setup-action span, .chapter-next span, .exhibit-action span, .artifact-switch button) {
   transition: none;
+}
+
+.setup-neon-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: 21;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -165,6 +171,7 @@ html:has(.setup-page[data-motion='paused']) { scroll-behavior: auto; }
 }
 
 @media (forced-colors: active) {
+  .setup-neon-cursor { display: none; }
   .desk-preferences .desk-cursor-setting { display: none; }
   .setup-page[data-cursor='true'],
   .setup-page[data-cursor='true'] :is(p, h1, h2, h3, h4, code, .tl-points li),

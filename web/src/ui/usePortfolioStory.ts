@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useMotionValue } from 'framer-motion'
-import { ABOUT_STAGE, type SceneName, type Stage, type StoryView, type ViewportFrame } from '../scene/story'
+import { ABOUT_STAGE, type SceneName, type Stage, type StoryView } from '../scene/story'
 
 type Cue = { name: SceneName; top: number; items: number[] }
-type Window = { name: SceneName; top: number; bottom: number; right: number; left: number }
 
 function currentItem(cue: Cue, line: number) {
   let item = 0
@@ -17,23 +16,17 @@ function sameStage(a: Stage, b: Stage) {
   return a.name === b.name && a.item === b.item
 }
 
-function sameFrame(a: ViewportFrame | null, b: ViewportFrame | null) {
-  return a === b || (a && b && a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.right === b.right)
-}
-
-export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: boolean, travel: boolean) {
+export default function usePortfolioStory(root: RefObject<HTMLElement>, travel: boolean) {
   const [active, setActive] = useState(ABOUT_STAGE)
   const activeRef = useRef(ABOUT_STAGE)
-  const view = useMotionValue<StoryView>({ from: ABOUT_STAGE, to: ABOUT_STAGE, mix: 1, frame: null })
+  const view = useMotionValue<StoryView>({ from: ABOUT_STAGE, to: ABOUT_STAGE, mix: 1 })
   const scrollY = useMotionValue(window.scrollY)
 
   useEffect(() => {
     if (!root.current) return
     const element = root.current
     const cueNodes = Array.from(element.querySelectorAll<HTMLElement>('[data-scene-cue]'))
-    const windowNodes = Array.from(element.querySelectorAll<HTMLElement>('[data-scene-window]'))
     let cues: Cue[] = []
-    let windows: Window[] = []
     let dirty = true
     let pending = 0
 
@@ -43,10 +36,6 @@ export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: bo
         top: node.getBoundingClientRect().top + y,
         items: Array.from(node.querySelectorAll('[data-scene-item]'), (item) => item.getBoundingClientRect().top + y),
       }))
-      windows = wide ? [] : windowNodes.map((node) => {
-        const { top, right, bottom, left } = node.getBoundingClientRect()
-        return { name: node.dataset.sceneWindow as SceneName, top: top + y, bottom: bottom + y, right, left }
-      })
     }
 
     function update() {
@@ -73,10 +62,9 @@ export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: bo
         setActive(selected)
       }
 
-      let from = selected
+      const from = selected
       let to = selected
       let mix = 1
-      let frame: ViewportFrame | null = null
 
       if (travel && cues[current + 1]) {
         const next = cues[current + 1]
@@ -88,29 +76,9 @@ export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: bo
         }
       }
 
-      if (!wide) {
-        // Keep the single canvas under the visible inline preview on compact layouts.
-        let visible = 0
-        let preview: Window | undefined
-        for (const candidate of windows) {
-          const intersection = Math.min(candidate.bottom - y, height) - Math.max(candidate.top - y, 0)
-          if (intersection > visible) {
-            visible = intersection
-            preview = candidate
-          }
-        }
-        if (preview) {
-          frame = { top: preview.top - y, right: preview.right, bottom: preview.bottom - y, left: preview.left }
-          const cue = cues.find((item) => item.name === preview.name)
-          from = to = cue ? currentItem(cue, readingLine) : ABOUT_STAGE
-        } else {
-          frame = { top: height, right: 0, bottom: height, left: 0 }
-        }
-      }
-
       const last = view.get()
-      if (!sameStage(last.from, from) || !sameStage(last.to, to) || last.mix !== mix || !sameFrame(last.frame, frame)) {
-        view.set({ from, to, mix, frame })
+      if (!sameStage(last.from, from) || !sameStage(last.to, to) || last.mix !== mix) {
+        view.set({ from, to, mix })
       }
     }
 
@@ -119,7 +87,6 @@ export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: bo
     const observer = new ResizeObserver(remeasure)
     observer.observe(element)
     cueNodes.forEach((node) => observer.observe(node))
-    windowNodes.forEach((node) => observer.observe(node))
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', remeasure)
     window.addEventListener('pageshow', remeasure)
@@ -132,7 +99,7 @@ export default function usePortfolioStory(root: RefObject<HTMLElement>, wide: bo
       window.removeEventListener('resize', remeasure)
       window.removeEventListener('pageshow', remeasure)
     }
-  }, [root, scrollY, travel, view, wide])
+  }, [root, scrollY, travel, view])
 
   return { active, view, scrollY }
 }

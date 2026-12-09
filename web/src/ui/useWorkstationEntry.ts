@@ -44,9 +44,8 @@ export default function useWorkstationEntry(sceneReady: boolean, reducedMotion: 
       return
     }
 
-    const compact = window.matchMedia('(max-width: 760px), (max-height: 599px), (max-aspect-ratio: 113/100)').matches
     playback.current = animate(entry, 1, {
-      duration: compact ? 0.60 : 0.76,
+      duration: 0.76,
       ease: [0.27, 0.65, 0.30, 1],
       onComplete: () => { playback.current = null },
     })

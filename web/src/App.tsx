@@ -5,16 +5,18 @@ import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
 import DeskControls, { type DeskControlsProps, type Lighting } from './ui/DeskControls'
+import NeonCursor from './ui/NeonCursor'
 import LoadingScreen from './ui/LoadingScreen'
 import useWorkstationEntry from './ui/useWorkstationEntry'
 import usePortfolioStory from './ui/usePortfolioStory'
 import { ABOUT } from './data/profile'
 import { INITIAL_READOUT, type DemoReadout } from './data/demoReadout'
-import { CHAPTERS, chapterFor, type Chapter, type ViewportFrame } from './scene/story'
+import { CHAPTERS, chapterFor, type Chapter } from './scene/story'
 import './workstation.css'
 
 const Scene = lazy(() => import('./scene/Scene'))
 const travelMode = mediaQuery('(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)')
+const pointerMode = mediaQuery('(hover: hover) and (pointer: fine)')
 const reducedMotionMode = mediaQuery('(prefers-reduced-motion: reduce)')
 const surnameAt = ABOUT.name.lastIndexOf(' ')
 const LIGHT_MIX = { chapter: 0, warm: 1, cool: -1 }
@@ -37,7 +39,7 @@ function ChapterNavigation({ active }: { active: Chapter }) {
   return (
     <nav className="setup-navigation" aria-label="Portfolio"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}
       onKeyDown={(event) => {
         if (open && event.key === 'Escape') {
@@ -105,11 +107,12 @@ function Hero({ travel, runway, entry }: {
 
   return (
     <section className="setup-hero" data-travel={travel} data-runway={runway} id="top" data-scene-cue="about" tabIndex={-1}>
-      <div className="setup-hero-frame" data-scene-window="about">
+      <div className="setup-hero-frame">
         <motion.div className="setup-identity" style={{ y: identityY }}>
           <p className="setup-location">{ABOUT.location}</p>
           <h1>{ABOUT.name.slice(0, surnameAt)} <span>{ABOUT.name.slice(surnameAt + 1)}</span></h1>
           <p className="setup-role">{ABOUT.role}</p>
+          <div className="setup-desk-still" aria-hidden="true" />
           {ABOUT.paragraphs.map((paragraph) => <p className="setup-bio" key={paragraph}>{paragraph}</p>)}
           <a className="setup-action" href="#resume">View résumé <span aria-hidden="true">↓</span></a>
         </motion.div>
@@ -120,14 +123,6 @@ function Hero({ travel, runway, entry }: {
       </div>
     </section>
   )
-}
-
-function stageClip(frame: ViewportFrame | null) {
-  if (!frame) return 'none'
-  const top = Math.max(0, frame.top)
-  const bottom = Math.max(0, window.innerHeight - frame.bottom)
-  const right = Math.max(0, document.documentElement.clientWidth - frame.right)
-  return `inset(${top}px ${right}px ${bottom}px ${frame.left}px)`
 }
 
 class SceneBoundary extends Component<{ children: ReactNode; onFailure: () => void }, { failed: boolean }> {
@@ -155,14 +150,16 @@ export default function App() {
   const [lighting, setLighting] = useState<Lighting>('chapter')
   const [customCursor, setCustomCursor] = useState(true)
   const reducedMotion = systemReduced || paused
-  const wide = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
+  const wideViewport = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
+  const finePointer = useSyncExternalStore(pointerMode.subscribe, pointerMode.matches)
+  const wide = wideViewport && finePointer
+  const scene = wide ? sceneStatus : 'static'
   const travel = wide && !reducedMotion && sceneStatus === 'ready'
 
   const pageRef = useRef<HTMLDivElement>(null)
-  const { active, view, scrollY } = usePortfolioStory(pageRef, wide, travel)
-  const { entry, entered, finishIntro } = useWorkstationEntry(sceneStatus === 'ready', reducedMotion, scrollY)
+  const { active, view, scrollY } = usePortfolioStory(pageRef, travel)
+  const { entry, entered, finishIntro } = useWorkstationEntry(scene === 'ready', reducedMotion || !wide, scrollY)
   const chapter = chapterFor(active.name)
-  const clipPath = useTransform(view, ({ frame }) => stageClip(frame))
   const light = useMotionValue(0)
   const demos = useMotionValue(INITIAL_READOUT)
   const settings: DeskControlsProps = {
@@ -172,13 +169,13 @@ export default function App() {
 
   useEffect(() => {
     const target = LIGHT_MIX[lighting]
-    if (reducedMotion) {
+    if (reducedMotion || !wide) {
       light.jump(target)
     } else if (light.get() !== target) {
       const transition = animate(light, target, { duration: 0.4, ease: 'easeOut' })
       return () => transition.stop()
     }
-  }, [light, lighting, reducedMotion])
+  }, [light, lighting, reducedMotion, wide])
 
   function updateDemo(change: Partial<DemoReadout>) {
     demos.set({ ...demos.get(), ...change })
@@ -186,24 +183,25 @@ export default function App() {
 
   return (
     <>
-      <LoadingScreen sceneReady={sceneStatus !== 'loading'} onFinished={finishIntro} />
+      <LoadingScreen sceneReady={scene !== 'loading'} onFinished={finishIntro} />
 
-      <div className="setup-page" ref={pageRef} data-chapter={chapter} data-scene={sceneStatus}
+      <div className="setup-page" ref={pageRef} data-chapter={chapter} data-scene={scene} data-layout={wide ? 'cinematic' : 'compact'}
         data-lighting={lighting} data-motion={reducedMotion ? 'paused' : 'playing'} data-cursor={customCursor}>
-        <motion.div className="setup-stage" data-scene={sceneStatus} data-entered={entered} style={{ clipPath }} aria-hidden="true">
+        <div className="setup-stage" data-scene={scene} data-entered={entered} hidden={!wide} aria-hidden="true">
           <div className="setup-fallback"><i /><i /><i /></div>
-          {sceneStatus !== 'failed' && (
+          {wide && sceneStatus !== 'failed' && (
             <div className="setup-render">
               <SceneBoundary onFailure={onSceneFailure}>
                 <Suspense fallback={null}>
-                  <Scene view={view} entry={entry} light={light} demos={demos} compact={!wide}
+                  <Scene view={view} entry={entry} light={light} demos={demos}
                     ambient={entered && !reducedMotion} onReady={onSceneReady} onFailure={onSceneFailure} />
                 </Suspense>
               </SceneBoundary>
             </div>
           )}
           <div className="setup-hero-shade" />
-        </motion.div>
+        </div>
+        {entered && finePointer && customCursor && !reducedMotion && <NeonCursor />}
 
         <a className="setup-skip-link" href="#main-content">Skip to content</a>
         <header className="setup-header">

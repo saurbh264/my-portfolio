@@ -1,74 +1,223 @@
-import { useEffect, useMemo } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import type { MotionValue } from 'framer-motion'
+import { Color, MathUtils, PCFShadowMap, Vector3, type PerspectiveCamera, type PointLight } from 'three'
+import { Monitors } from './Monitors'
+import Workstation from './Workstation'
+import GamingChair from './GamingChair'
+import QuotePoster from './QuotePoster'
+import type { DemoReadout } from '../data/demoReadout'
+import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
+import type { SceneName, StoryView } from './story'
 
-const vertexShader = `
-  varying vec2 vUv;
-
+const wallVertex = `
+  varying vec2 wallPoint;
   void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
+    wallPoint = (modelMatrix * vec4(position, 1.0)).xy;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
 
-const fragmentShader = `
-  varying vec2 vUv;
-  uniform float uTime;
-  uniform float uAspect;
+const wallFragment = `
+  varying vec2 wallPoint;
+  uniform float warmth;
+  uniform float coolness;
 
-  float ridge(float x, float phase) {
-    return sin(x * 6.5 + phase) * .039 + sin(x * 14.0 - phase) * .013
-      + sin(x * 26.0 + phase) * .005;
+  float pool(vec2 p, vec2 center, vec2 scale) {
+    vec2 d = (p - center) * scale;
+    return exp(-dot(d, d));
   }
 
   void main() {
-    vec2 uv = vUv;
-    float horizon = .44;
-    float skyDepth = clamp((uv.y - horizon) / (1.0 - horizon), 0.0, 1.0);
-    vec3 sky = mix(vec3(.31, .34, .30), vec3(.045, .09, .12), skyDepth);
-    vec2 light = (uv - vec2(.64, .57)) * vec2(clamp(uAspect, .72, 2.1), 1.);
-    sky += vec3(.30, .21, .10) * exp(-dot(light, light) * 23.0);
-
-    float distant = horizon + .07 + ridge(uv.x, 1.3);
-    float nearRidge = horizon + .025 + ridge(uv.x, 3.7) * .65;
-    vec3 hills = mix(sky, vec3(.17, .22, .22), 1.0 - smoothstep(distant - .003, distant, uv.y));
-    hills = mix(hills, vec3(.09, .16, .17), 1.0 - smoothstep(nearRidge - .002, nearRidge, uv.y));
-
-    float depth = clamp((horizon - uv.y) / horizon, 0.0, 1.0);
-    vec3 water = mix(vec3(.15, .22, .23), vec3(.035, .073, .096), depth);
-    float horizontalDrift = sin(uv.x * 19.0 + depth * 15.0 + uTime * .39);
-    float ripples = sin(sqrt(depth) * 146.0 + horizontalDrift * 2.2 - uTime * .65);
-    float reflection = exp(-abs(uv.x - .64 + horizontalDrift * .016) * (7.0 - depth * 3.0));
-    water += vec3(.23, .16, .076) * reflection * smoothstep(.3, .99, ripples) * (1.0 - depth) * .64;
-
-    vec3 color = mix(water, hills, smoothstep(horizon - .004, horizon + .003, uv.y));
-    float vignette = smoothstep(.22, .82, length((uv - .5) * vec2(1., .86)));
-    float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
-    gl_FragColor = vec4(color * (1.0 - vignette * .32) + grain * .012, 1.0);
+    vec2 p = wallPoint;
+    float seam = 1.0 - smoothstep(.002, .009, abs(fract((p.x + .29) / .54) - .5) * .54);
+    float facet = sin(floor((p.x + .02) / .54) * 1.8) * .007;
+    float texture = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .009;
+    vec3 wall = vec3(.075, .080, .106) + facet + texture;
+    vec3 wallLight = mix(vec3(.119, .102, .257), vec3(.195, .096, .040), warmth);
+    wall += mix(wallLight, vec3(.035, .173, .276), coolness)
+      * pool(p, vec2(.32, 1.01), vec2(.84, 1.48));
+    vec3 lampLight = mix(vec3(.161, .080, .027), vec3(.27, .128, .036), warmth);
+    wall += mix(lampLight, vec3(.049, .137, .182), coolness)
+      * pool(p, vec2(1.38, 1.28), vec2(1.6, 1.9));
+    wall *= 1.0 - seam * .4;
+    wall *= .72 + .28 * smoothstep(.05, .6, p.y);
+    gl_FragColor = vec4(wall, 1.0);
   }
 `
 
-export default function Scene({ onReady }: { onReady: () => void }) {
-  const uniforms = useMemo(() => ({
-    uTime: { value: 0 },
-    uAspect: { value: 1 },
-  }), [])
+const GLASS_TARGET = new Vector3(...CENTER_DISPLAY.position)
+GLASS_TARGET.z += SCREEN_DEPTH
+const GLASS_POSITION = GLASS_TARGET.clone()
+GLASS_POSITION.z += 0.72
 
-  useEffect(() => onReady(), [onReady])
-  useFrame(({ clock, size }) => {
-    uniforms.uTime.value = clock.elapsedTime
-    uniforms.uAspect.value = size.width / Math.max(1, size.height)
+function pose(eye: [number, number, number], target: [number, number, number], width: number,
+  offset: number, warmth = 0) {
+  return { eye: new Vector3(...eye), aim: new Vector3(...target), width, offset, warmth }
+}
+
+const POSES: Record<SceneName, ReturnType<typeof pose>> = {
+  about: pose([-0.53, 1.65, 4.12], [0.02, 1.04, 0.06], 4.75, 0.137),
+  resume: pose([-0.49, 1.42, 1.28], [-0.81, 1.30, 0.035], 1.65, 0.225, 0.05),
+  vision: pose([-0.64, 1.49, 1.53], [-0.81, 1.26, 0.04], 1.78, 0.21, 0.03),
+  retrieval: pose([0.10, 1.52, 1.59], [0.02, 1.32, -0.04], 2.06, 0.205),
+  voice: pose([0.55, 1.49, 1.61], [0.85, 1.31, 0.04], 1.84, 0.201, 0.1),
+  skills: pose([-0.66, 1.26, 2.04], [-0.83, 0.94, 0.06], 2.85, 0.195, 0.12),
+  achievements: pose([0.12, 1.52, 1.65], [0.02, 1.32, -0.05], 2.08, 0.21, 1),
+  contact: pose([0.43, 1.59, 3.86], [0.13, 1.08, 0.04], 4.7, 0.135, 0.52),
+}
+
+type StageMotion = { view: MotionValue<StoryView>; entry: MotionValue<number> }
+
+type StageProps = StageMotion & {
+  light: MotionValue<number>
+  chairTurn: MotionValue<number>
+  demos: MotionValue<DemoReadout>
+  ambient: boolean
+  onReady: () => void
+  onFailure: () => void
+}
+
+const AMBIENT_STAGES = new Set<SceneName>(['about', 'resume', 'vision', 'skills', 'contact'])
+
+function RenderSchedule({ view, entry, light, chairTurn, demos, ambient }: Omit<StageProps, 'onReady' | 'onFailure'>) {
+  const invalidate = useThree((state) => state.invalidate)
+
+  useEffect(() => {
+    let ticker: number | undefined
+    const redraw = () => { if (!document.hidden) invalidate() }
+    const sync = () => {
+      const { from, to } = view.get()
+      const running = ambient && !document.hidden && entry.get() > 0.78
+        && (AMBIENT_STAGES.has(from.name) || AMBIENT_STAGES.has(to.name))
+      if (running && ticker === undefined) ticker = window.setInterval(redraw, 1000 / 24)
+      if (!running && ticker !== undefined) {
+        window.clearInterval(ticker)
+        ticker = undefined
+      }
+      redraw()
+    }
+    const listeners = [
+      view.on('change', sync), entry.on('change', sync), light.on('change', redraw),
+      chairTurn.on('change', redraw), demos.on('change', redraw),
+    ]
+    document.addEventListener('visibilitychange', sync)
+    sync()
+    return () => {
+      listeners.forEach((stop) => stop())
+      window.clearInterval(ticker)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [ambient, chairTurn, demos, entry, invalidate, light, view])
+
+  return null
+}
+
+function CameraRig({ view, entry }: StageMotion) {
+  const aim = useMemo(() => new Vector3(), [])
+  const last = useRef<{ view: StoryView; reveal: number; width: number; height: number }>()
+
+  useFrame(({ camera: activeCamera, size }) => {
+    const camera = activeCamera as PerspectiveCamera
+    const width = Math.max(1, size.width)
+    const height = Math.max(1, size.height)
+    const aspect = width / height
+    const shot = view.get()
+    const reveal = entry.get()
+    if (last.current?.view === shot && last.current.reveal === reveal && last.current.width === width && last.current.height === height) return
+    last.current = { view: shot, reveal, width, height }
+    const { from, to, mix } = shot
+    const t = MathUtils.smoothstep(mix, 0, 1)
+    const origin = POSES[from.name]
+    const destination = POSES[to.name]
+    aim.lerpVectors(origin.aim, destination.aim, t)
+    camera.position.lerpVectors(origin.eye, destination.eye, t)
+    let fitWidth = MathUtils.lerp(origin.width, destination.width, t)
+    let screenX = MathUtils.lerp(origin.offset, destination.offset, t)
+    const screenY = 0.025 * reveal
+
+    if (reveal < 1) {
+      camera.position.lerp(GLASS_POSITION, 1 - reveal)
+      aim.lerp(GLASS_TARGET, 1 - reveal)
+      const glassWidth = CENTER_DISPLAY.width - SCREEN_INSET.width
+      const glassHeight = CENTER_DISPLAY.height - SCREEN_INSET.height
+      const glassFit = Math.min(glassWidth, glassHeight * aspect) * 0.92
+      fitWidth = MathUtils.lerp(glassFit, fitWidth, reveal)
+      screenX *= reveal
+    }
+
+    camera.fov = MathUtils.radToDeg(2 * Math.atan((fitWidth / aspect) / (2 * camera.position.distanceTo(aim))))
+    camera.lookAt(aim)
+    camera.setViewOffset(width, height, -screenX * width, screenY * height, width, height)
+  }, -1)
+
+  return null
+}
+
+const WARM_LAMP = new Color('#ffc18a')
+const COOL_LAMP = new Color('#9ccff5')
+
+function Room({ onFailure, view, light }: Pick<StageProps, 'onFailure' | 'view' | 'light'>) {
+  const gl = useThree((state) => state.gl)
+  const lamp = useRef<PointLight>(null)
+  const uniforms = useMemo(() => ({ warmth: { value: 0 }, coolness: { value: 0 } }), [])
+
+  useEffect(() => {
+    const canvas = gl.domElement
+    canvas.addEventListener('webglcontextlost', onFailure)
+    return () => canvas.removeEventListener('webglcontextlost', onFailure)
+  }, [gl, onFailure])
+
+  useFrame(() => {
+    const { from, to, mix } = view.get()
+    const chapterWarmth = MathUtils.lerp(POSES[from.name].warmth, POSES[to.name].warmth, MathUtils.smoothstep(mix, 0, 1))
+    const mixLight = light.get()
+    const warmth = chapterWarmth * (1 - Math.abs(mixLight)) + Math.max(0, mixLight)
+    const coolness = Math.max(0, -mixLight)
+    uniforms.warmth.value = warmth
+    uniforms.coolness.value = coolness
+    if (lamp.current) {
+      lamp.current.intensity = 6.25 + warmth * 4.0 + coolness * 1.15
+      lamp.current.color.copy(WARM_LAMP).lerp(COOL_LAMP, coolness)
+    }
   })
 
   return (
-    <mesh frustumCulled={false}>
-      <planeGeometry args={[2, 2]} />
-      <shaderMaterial
-        vertexShader={vertexShader}
-        fragmentShader={fragmentShader}
-        uniforms={uniforms}
-        depthTest={false}
-        depthWrite={false}
-      />
-    </mesh>
+    <>
+      <color attach="background" args={['#101218']} />
+      <mesh position={[0, 2.1, -0.915]}>
+        <planeGeometry args={[24, 9]} />
+        <shaderMaterial vertexShader={wallVertex} fragmentShader={wallFragment} uniforms={uniforms} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[24, 24]} />
+        <meshStandardMaterial color="#242430" roughness={0.88} />
+      </mesh>
+      <hemisphereLight color="#c9d9fc" groundColor="#716772" intensity={1.36} />
+      <directionalLight position={[-1.4, 5, 2.8]} color="#e4edff" intensity={1.16}
+        castShadow shadow-mapSize={[1024, 1024]} shadow-normalBias={0.018} shadow-bias={-0.00025}
+        shadow-radius={3.6} shadow-autoUpdate={false} shadow-needsUpdate
+        shadow-camera-left={-2.5} shadow-camera-right={2.5} shadow-camera-bottom={-2.2} shadow-camera-top={2.2} />
+      <pointLight ref={lamp} position={[1.09, 1.74, -0.17]} color={WARM_LAMP} intensity={6.25} distance={2.5} />
+      <pointLight position={[0.48, 1.88, -0.67]} color="#968aff" intensity={1.55} distance={2.4} />
+      <pointLight position={[-0.85, 1.5, 0.49]} color="#85c9f8" intensity={0.53} distance={1.3} />
+    </>
+  )
+}
+
+export default function Scene({ view, entry, light, chairTurn, demos, ambient, onReady, onFailure }: StageProps) {
+  return (
+    <Canvas camera={{ near: 0.045, far: 38 }} frameloop="demand" dpr={[1, 1.4]}
+      gl={{ antialias: true, alpha: false, stencil: false }}
+      shadows={{ type: PCFShadowMap }}
+    >
+      <RenderSchedule view={view} entry={entry} light={light} chairTurn={chairTurn} demos={demos} ambient={ambient} />
+      <CameraRig view={view} entry={entry} />
+      <Room onFailure={onFailure} view={view} light={light} />
+      <QuotePoster />
+      <Workstation ambient={ambient} light={light} />
+      <GamingChair turn={chairTurn} />
+      <Monitors view={view} entry={entry} demos={demos} onReady={onReady} />
+    </Canvas>
   )
 }

@@ -1,76 +1,51 @@
-import { useRef, useState } from 'react'
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { ACHIEVEMENTS, SKILLS } from '../data/credentials'
 
-const EASE = [0.22, 1, 0.36, 1] as const
-
-function Skills() {
-  const [active, setActive] = useState(0)
-  const section = useRef<HTMLElement>(null)
-  const reduce = useReducedMotion()
-  const { scrollYProgress } = useScroll({ target: section, offset: ['start center', 'end end'] })
-
+function Skills({ active }: { active: number }) {
   return (
-    <section className="skill-chapter" id="skills" ref={section} aria-labelledby="skills-title">
-      <div className="skill-sticky">
-        <h2 id="skills-title">Technical<br /> skills</h2>
-        <nav className="skill-index" aria-label="Skill areas">
-          <span className="skill-index-track" aria-hidden="true">
-            {!reduce && <motion.span style={{ scaleY: scrollYProgress }} />}
-          </span>
-          {SKILLS.map(({ area }, i) => (
-            <a key={area} href={'#skill-' + i} onClick={() => setActive(i)} aria-current={i === active ? 'location' : undefined}>{area}</a>
-          ))}
-        </nav>
-        <a className="chapter-next" href="#achievements">Competition results <span aria-hidden="true">↓</span></a>
-      </div>
-      <div className="skill-list">
-        {SKILLS.map(({ area, tools, practice }, i) => (
-          <motion.article className="skill-panel" id={'skill-' + i} key={area}
-            data-active={active === i}
-            viewport={{ margin: '-33% 0px -43% 0px' }} onViewportEnter={() => setActive(i)}>
-            <header>
+    <section className="setup-chapter hardware-chapter" id="skills" data-scene-cue="skills"
+      aria-labelledby="skills-title" tabIndex={-1}>
+      <div className="chapter-content">
+        <header className="chapter-intro">
+          <h2 id="skills-title">Technical skills</h2>
+          <nav className="chapter-index" aria-label="Skill areas">
+            {SKILLS.map(({ area }, i) => (
+              <a key={area} href={'#skill-' + i} aria-current={i === active ? 'location' : undefined}>{area}</a>
+            ))}
+          </nav>
+        </header>
+        <div className="hardware-list">
+          {SKILLS.map(({ area, tools, practice }, i) => (
+            <article className="hardware-skill" id={'skill-' + i} key={area} data-scene-item data-active={active === i} tabIndex={-1}>
               <h3>{area}</h3>
-              <span className="skill-panel-mark" aria-hidden="true"><i /><i /><i /></span>
-            </header>
-            <p>{practice}</p>
-            <ul>{tools.map((tool) => <li key={tool}>{tool}</li>)}</ul>
-          </motion.article>
-        ))}
+              <p>{practice}</p>
+              <ul aria-label="Tools">{tools.map((tool) => <li key={tool}>{tool}</li>)}</ul>
+            </article>
+          ))}
+        </div>
+        <a className="chapter-next" href="#achievements">Competition results <span aria-hidden="true">↓</span></a>
       </div>
     </section>
   )
 }
 
 function Achievements() {
-  const section = useRef<HTMLElement>(null)
-  const reduce = useReducedMotion()
-  const { scrollYProgress } = useScroll({ target: section, offset: ['start end', 'center center'] })
-  const rotation = useTransform(scrollYProgress, [0, 1], [-24, 10])
-  const size = useTransform(scrollYProgress, [0, 1], [0.8, 1.12])
   const [featured, ...other] = ACHIEVEMENTS
 
   return (
-    <section className="honors-chapter" id="achievements" ref={section} aria-labelledby="achievements-title">
-      <header><h2 id="achievements-title">Competition<br /> results</h2></header>
-      <div className="honors-layout">
-        <article className="honors-feature">
-          <motion.div className="honors-orbits" aria-hidden="true" style={reduce ? undefined : { rotate: rotation, scale: size }}>
-            <i /><i /><i /><i /><i />
-          </motion.div>
-          <div className="honors-feature-copy">
-            <span>{featured.qualifier}</span>
-            <strong>{featured.rank}</strong>
-            <h3>{featured.event}</h3>
-            <p>{featured.context}</p>
-          </div>
+    <section className="setup-chapter awards-chapter" id="achievements" data-scene-cue="achievements"
+      aria-labelledby="achievements-title" tabIndex={-1}>
+      <div className="chapter-content">
+        <header className="chapter-intro"><h2 id="achievements-title">Competition results</h2></header>
+        <article className="awards-feature">
+          <p className="chapter-label">{featured.qualifier}</p>
+          <strong>{featured.rank}</strong>
+          <h3>{featured.event}</h3>
+          <p>{featured.context}</p>
         </article>
-        <ul className="honors-list">
+        <ul className="awards-list">
           {other.map(({ rank, qualifier, event, context }) => (
             <li key={event}>
-              <motion.span className="honors-line" aria-hidden="true" initial={reduce ? false : { scaleX: 0 }}
-                whileInView={{ scaleX: 1 }} viewport={{ once: true, amount: 0.35 }} transition={{ duration: 0.65, ease: EASE }} />
-              <div className="honors-rank"><strong>{rank}</strong><small>{qualifier}</small></div>
+              <div className="awards-rank"><strong>{rank}</strong><small>{qualifier}</small></div>
               <div>
                 <h3>{event}</h3>
                 {context && <p>{context}</p>}
@@ -83,6 +58,6 @@ function Achievements() {
   )
 }
 
-export default function Credentials() {
-  return <div className="credentials"><Skills /><Achievements /></div>
+export default function Credentials({ active }: { active: number }) {
+  return <div className="credentials"><Skills active={active} /><Achievements /></div>
 }

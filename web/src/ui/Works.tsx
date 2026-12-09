@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeRaw from 'rehype-raw'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { WORKS, type WorkListItem } from '../data/works'
 import { getWorkDoc } from '../data/workDocs'
+import type { DemoReadout } from '../data/demoReadout'
 import ProjectArtifact from './ProjectArtifact'
 import ChapterVisual from './ChapterVisual'
 import type { SceneName } from '../scene/story'
+
+const CaseStudyMarkdown = lazy(() => import('./CaseStudyMarkdown').catch(() => ({
+  default: () => <p role="status">The case study could not load. Its repository links are below.</p>,
+})))
 
 function WorkDetail({ item, onClose }: { item: WorkListItem; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -32,9 +34,9 @@ function WorkDetail({ item, onClose }: { item: WorkListItem; onClose: () => void
           <p className="wk-detail-sub">{item.summary}</p>
         </header>
         {doc?.body && (
-          <div className="wk-md">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>{doc.body}</ReactMarkdown>
-          </div>
+          <Suspense fallback={<p role="status">Loading case study…</p>}>
+            <CaseStudyMarkdown body={doc.body} />
+          </Suspense>
         )}
         <a className="wk-detail-link" href={doc?.link ?? item.link} target="_blank" rel="noreferrer">{item.publicSource ? 'Résumé repository' : 'Project repository'} ↗</a>
         {item.publicSource && <a className="wk-detail-link" href={item.publicSource} target="_blank" rel="noreferrer">Public team implementation ↗</a>}
@@ -43,7 +45,11 @@ function WorkDetail({ item, onClose }: { item: WorkListItem; onClose: () => void
   )
 }
 
-export default function Works({ active }: { active?: SceneName }) {
+export default function Works({ active, reduced, onDemoChange }: {
+  active?: SceneName
+  reduced: boolean
+  onDemoChange: (change: Partial<DemoReadout>) => void
+}) {
   const [open, setOpen] = useState<WorkListItem | null>(null)
 
   return (
@@ -70,7 +76,7 @@ export default function Works({ active }: { active?: SceneName }) {
               <h3 id={'title-' + item.id}>{item.name}</h3>
               <p className="exhibit-summary">{item.summary}</p>
               <ul className="exhibit-tags" aria-label="Technology stack">{item.tags.map((tag) => <li key={tag}>{tag}</li>)}</ul>
-              <ProjectArtifact id={item.id} />
+              <ProjectArtifact id={item.id} reduced={reduced} onChange={onDemoChange} />
               <button className="exhibit-action" type="button" onClick={() => setOpen(item)}
                 aria-label={'Read case study: ' + item.name}>
                 Read case study <span aria-hidden="true">↗</span>

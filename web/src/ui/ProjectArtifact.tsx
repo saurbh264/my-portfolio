@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
+import { INITIAL_READOUT, TRACE, VOICE, type DemoReadout } from '../data/demoReadout'
 
-function Diffusion() {
-  const [amount, setAmount] = useState(54)
+type ReadoutChange = (change: Partial<DemoReadout>) => void
+
+function Diffusion({ onChange }: { onChange: ReadoutChange }) {
+  const [amount, setAmount] = useState(INITIAL_READOUT.vision)
   const noise = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -34,22 +37,20 @@ function Diffusion() {
       <div className="diff-control">
         <label htmlFor="diffusion-reveal">Reveal purified image</label>
         <input id="diffusion-reveal" type="range" min="0" max="100" value={100 - amount}
-          onChange={(event) => setAmount(100 - event.currentTarget.valueAsNumber)} />
+          aria-valuetext={100 - amount + '% purified image revealed'}
+          onChange={(event) => {
+            const split = 100 - event.currentTarget.valueAsNumber
+            setAmount(split)
+            onChange({ vision: split })
+          }} />
       </div>
       <p className="artifact-fact"><strong>68.5 → 33.4 ms</strong><span>CIFAR-10 · 25% pruning</span></p>
     </figure>
   )
 }
 
-const TRACE = [
-  { label: 'Retrieve', action: 'Search MATLAB documentation', detail: 'FAISS retrieves passages related to the error and its functions.' },
-  { label: 'Evaluate', action: 'Check the evidence', detail: 'The orchestrator evaluates relevance and adds web search when the local results are weak.' },
-  { label: 'Answer', action: 'Explain the mismatch', detail: 'Check the inner matrix dimensions. For element-wise multiplication, use .* when the array sizes are compatible.' },
-]
-
-function Retrieval() {
-  const [active, setActive] = useState(0)
-  const reduced = useReducedMotion()
+function Retrieval({ reduced, onChange }: { reduced: boolean; onChange: ReadoutChange }) {
+  const [active, setActive] = useState(INITIAL_READOUT.retrieval)
 
   return (
     <figure className="artifact artifact-retrieval">
@@ -59,7 +60,10 @@ function Retrieval() {
         <div className="mat-error">Incorrect dimensions for matrix multiplication.</div>
         <div className="artifact-switch" role="group" aria-label="MATFix trace stage">
           {TRACE.map(({ label }, i) => (
-            <button type="button" key={label} aria-pressed={i === active} onClick={() => setActive(i)}>{label}</button>
+            <button type="button" key={label} aria-pressed={i === active} onClick={() => {
+              setActive(i)
+              onChange({ retrieval: i })
+            }}>{label}</button>
           ))}
         </div>
         <div aria-live="polite">
@@ -75,14 +79,8 @@ function Retrieval() {
   )
 }
 
-const VOICE = {
-  English: 'How can I view satellite imagery in Bhuvan?',
-  Hindi: 'मैं भुवन में उपग्रह चित्र कैसे देख सकता हूँ?',
-}
-
-function Voice() {
-  const [language, setLanguage] = useState<keyof typeof VOICE>('English')
-  const reduced = useReducedMotion()
+function Voice({ reduced, onChange }: { reduced: boolean; onChange: ReadoutChange }) {
+  const [language, setLanguage] = useState(INITIAL_READOUT.voice)
 
   return (
     <figure className="artifact artifact-voice">
@@ -91,8 +89,13 @@ function Voice() {
         <div className="voice-orbit" aria-hidden="true"><i /><i /><i /></div>
         <div className="voice-transcript">
           <div className="artifact-switch" role="group" aria-label="Transcript language">
-            <button type="button" aria-pressed={language === 'English'} onClick={() => setLanguage('English')}>English</button>
-            <button type="button" aria-pressed={language === 'Hindi'} onClick={() => setLanguage('Hindi')}>हिन्दी</button>
+            {(['English', 'Hindi'] as const).map((option) => (
+              <button type="button" key={option} lang={option === 'Hindi' ? 'hi' : 'en'} aria-pressed={language === option}
+                onClick={() => {
+                  setLanguage(option)
+                  onChange({ voice: option })
+                }}>{option === 'Hindi' ? 'हिन्दी' : option}</button>
+            ))}
           </div>
           <div aria-hidden="true" className="voice-wave" key={language}>
             {Array.from({ length: 32 }, (_, i) => {
@@ -109,8 +112,12 @@ function Voice() {
   )
 }
 
-export default function ProjectArtifact({ id }: { id: 'vision' | 'retrieval' | 'voice' }) {
-  if (id === 'vision') return <Diffusion />
-  if (id === 'retrieval') return <Retrieval />
-  return <Voice />
+export default function ProjectArtifact({ id, reduced, onChange }: {
+  id: keyof DemoReadout
+  reduced: boolean
+  onChange: ReadoutChange
+}) {
+  if (id === 'vision') return <Diffusion onChange={onChange} />
+  if (id === 'retrieval') return <Retrieval reduced={reduced} onChange={onChange} />
+  return <Voice reduced={reduced} onChange={onChange} />
 }

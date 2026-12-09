@@ -312,3 +312,27 @@
   html { scroll-behavior: auto; }
   .exhibit-action span, .chapter-next span, .artifact-switch button { transition: none; }
 }
+
+.setup-chapter.site-footer {
+  --chapter-accent: #f3c58c;
+  z-index: 10;
+  min-height: calc(100svh - var(--nav-height));
+  padding-bottom: 44px;
+  border-top: 1px solid #e6b78724;
+}
+
+.site-footer .footer-contact { margin-bottom: clamp(30px, 6vh, 60px); }
+
+.site-footer .footer-email {
+  max-width: 100%;
+  margin-top: 24px;
+  color: var(--chapter-accent);
+  border-color: #e9bc8969;
+  font: 560 clamp(18px, 2.15vw, 35px) / 1.2 system-ui, sans-serif;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.site-footer .footer-email:hover { border-color: currentColor; }
+
+.site-footer .footer-colophon { margin-top: 32px; }

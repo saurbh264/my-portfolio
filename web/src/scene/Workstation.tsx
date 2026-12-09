@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { extend, type BufferGeometryNode } from '@react-three/fiber'
-import { CanvasTexture, Object3D, SRGBColorSpace, Vector2, type InstancedMesh } from 'three'
+import { useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
+import { extend, useFrame, type BufferGeometryNode } from '@react-three/fiber'
+import type { MotionValue } from 'framer-motion'
+import { CanvasTexture, Color, Object3D, SRGBColorSpace, Vector2, type Group, type InstancedMesh, type MeshBasicMaterial } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import CoffeeMotion from './CoffeeMotion'
 
 extend({ RoundedBoxGeometry })
 
@@ -151,7 +153,7 @@ const MUG_PROFILE = [
   [0.071, 0.132], [0.064, 0.133], [0.06, 0.124], [0.055, 0.034], [0.04, 0.021], [0, 0.021],
 ].map(([x, y]) => new Vector2(x, y))
 
-function Mug() {
+function Mug({ time }: { time: MutableRefObject<number> }) {
   return (
     <group position={[-0.98, 0.82, 0.39]} rotation={[0, -0.28, 0]}>
       <mesh castShadow>
@@ -166,6 +168,7 @@ function Mug() {
         <circleGeometry args={[0.061, 40]} />
         <meshStandardMaterial color="#37231f" roughness={0.22} />
       </mesh>
+      <CoffeeMotion time={time} />
     </group>
   )
 }
@@ -204,7 +207,15 @@ function ConsoleAndController() {
   )
 }
 
-function Lamp() {
+const WARM_DIFFUSER = new Color('#ffe1ad')
+const COOL_DIFFUSER = new Color('#c4ebff')
+
+function Lamp({ light }: { light: MotionValue<number> }) {
+  const diffuser = useRef<MeshBasicMaterial>(null)
+  useFrame(() => {
+    diffuser.current?.color.copy(WARM_DIFFUSER).lerp(COOL_DIFFUSER, Math.max(0, -light.get()))
+  })
+
   return (
     <group position={[1.37, 0.82, -0.35]}>
       <mesh position={[0, 0.013, 0]} castShadow>
@@ -221,14 +232,23 @@ function Lamp() {
         </mesh>
         <mesh position={[0, -0.034, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.107, 36]} />
-          <meshBasicMaterial color="#ffe1ad" toneMapped={false} />
+          <meshBasicMaterial ref={diffuser} color={WARM_DIFFUSER} toneMapped={false} />
         </mesh>
       </group>
     </group>
   )
 }
 
-function Computer() {
+const PC_SIGNAL = new Color('#62c3e0')
+
+function Computer({ time }: { time: MutableRefObject<number> }) {
+  const fan = useRef<Group>(null)
+  const indicator = useRef<MeshBasicMaterial>(null)
+  useFrame(() => {
+    if (fan.current) fan.current.rotation.z = time.current * 3.35
+    indicator.current?.color.copy(PC_SIGNAL).multiplyScalar(0.84 + 0.12 * Math.cos(time.current * 1.7))
+  })
+
   return (
     <group position={[-0.97, 0.322, 0.041]} rotation={[0, -0.03, 0]}>
       <Part size={[0.33, 0.583, 0.51]} color="#1d232d" radius={0.019} castShadow />
@@ -238,24 +258,30 @@ function Computer() {
         <torusGeometry args={[0.082, 0.006, 8, 32]} />
         <meshStandardMaterial color="#354758" metalness={0.5} />
       </mesh>
-      {Array.from({ length: 7 }, (_, i) => {
-        const a = i / 7 * Math.PI * 2
-        return <Part key={i} size={[0.067, 0.022, 0.008]} at={[Math.cos(a) * 0.04, 0.057 + Math.sin(a) * 0.04, 0.269]}
-          rotation={[0, 0, a + 0.4]} color="#273444" radius={0.006} />
-      })}
+      <group ref={fan} position={[0, 0.057, 0.269]}>
+        {Array.from({ length: 7 }, (_, i) => {
+          const a = i / 7 * Math.PI * 2
+          return <Part key={i} size={[0.067, 0.022, 0.008]} at={[Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0]}
+            rotation={[0, 0, a + 0.4]} color="#273444" radius={0.006} />
+        })}
+      </group>
       <SoftShell at={[0, 0.057, 0.272]} size={[0.029, 0.029, 0.006]} color="#3d4a59" metalness={0.5} />
       <mesh position={[0, -0.108, 0.271]}>
         <planeGeometry args={[0.203, 0.004]} />
-        <meshBasicMaterial color="#62c3e0" toneMapped={false} />
+        <meshBasicMaterial ref={indicator} color={PC_SIGNAL} toneMapped={false} />
       </mesh>
       <Part size={[0.022, 0.014, 0.003]} at={[0.085, 0.242, 0.265]} color="#47677c" />
     </group>
   )
 }
 
-export default function Workstation() {
+export default function Workstation({ ambient, light }: { ambient: boolean; light: MotionValue<number> }) {
   const wood = useMemo(makeWood, [])
+  const time = useRef(0)
   useEffect(() => () => wood.dispose(), [wood])
+  useFrame((_, delta) => {
+    if (ambient && !document.hidden) time.current += Math.min(delta, 0.11)
+  }, -0.5)
 
   return (
     <>
@@ -281,10 +307,10 @@ export default function Workstation() {
           metalness={0.33} roughness={0.23} />
       </group>
       <Headphones />
-      <Mug />
+      <Mug time={time} />
       <ConsoleAndController />
-      <Lamp />
-      <Computer />
+      <Lamp light={light} />
+      <Computer time={time} />
     </>
   )
 }

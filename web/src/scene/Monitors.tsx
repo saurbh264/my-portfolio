@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { MotionValue } from 'framer-motion'
 import { CanvasTexture, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from 'three'
-import { ABOUT, RESUME } from '../data/profile'
+import { ABOUT, CONTACT, RESUME } from '../data/profile'
 import { WORKS } from '../data/works'
 import { ACHIEVEMENTS, SKILLS } from '../data/credentials'
+import { TRACE, VOICE, type DemoReadout } from '../data/demoReadout'
 import { Part } from './Workstation'
 import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
 import { chapterFor, type SceneName, type StoryView } from './story'
 
-type Display = 'about' | 'development' | 'terrain' | 'resume' | 'vision' | 'retrieval' | 'voice' | 'skills' | 'achievements'
+type Display =
+  | 'about' | 'development' | 'terrain' | 'resume'
+  | 'vision' | 'retrieval' | 'voice' | 'skills' | 'achievements'
+  | 'contact' | 'standby'
 
 const INK = '#e9f1fb'
 const MUTED = '#a2b5cc'
@@ -31,8 +35,8 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.stroke()
 }
 
-function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: number) {
-  const golden = display === 'achievements'
+function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: number, noise: CanvasPattern | null) {
+  const golden = display === 'achievements' || display === 'contact'
   const accent = golden ? '#f0c087' : CYAN
   const base = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT)
   base.addColorStop(0, golden ? '#231d20' : '#132132')
@@ -54,15 +58,17 @@ function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: n
   }
   ctx.stroke()
   panel(ctx, 32, 28, 960, 540, golden ? '#876543' : '#344960')
-  ctx.fillStyle = accent
-  ctx.fillRect(58, 59, 9, 9)
-  label(ctx, {
-    about: 'ABOUT', development: 'DEVELOPMENT', terrain: 'EXPLORATION', resume: 'CAREER TIMELINE',
-    vision: 'SELECTED WORK / COMPUTER VISION', retrieval: 'SELECTED WORK / RETRIEVAL', voice: 'SELECTED WORK / VOICE',
-    skills: 'TECHNICAL SKILLS', achievements: 'COMPETITION RESULTS',
-  }[display], 84, 73, accent)
-  ctx.fillStyle = golden ? '#76543c' : '#33455c'
-  ctx.fillRect(58, 99, 908, 2)
+  if (display !== 'standby') {
+    ctx.fillStyle = accent
+    ctx.fillRect(58, 59, 9, 9)
+    label(ctx, {
+      about: 'ABOUT', development: 'DEVELOPMENT', terrain: 'EXPLORATION', resume: 'CAREER TIMELINE',
+      vision: 'SELECTED WORK / COMPUTER VISION', retrieval: 'SELECTED WORK / RETRIEVAL', voice: 'SELECTED WORK / VOICE',
+      skills: 'TECHNICAL SKILLS', achievements: 'COMPETITION RESULTS', contact: 'CONTACT',
+    }[display], 84, 73, accent)
+    ctx.fillStyle = golden ? '#76543c' : '#33455c'
+    ctx.fillRect(58, 99, 908, 2)
+  }
 
   switch (display) {
     case 'about': {
@@ -111,15 +117,17 @@ function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: n
       ctx.moveTo(695, 314)
       ctx.lineTo(748, 314)
       ctx.stroke()
-      for (const [text, x, y] of [
+      const nodes = [
         ['Query', 86, 277], ['Retrieve', 441, 199], ['Evaluate', 441, 355], ['Answer', 748, 277],
-      ] as const) {
-        ctx.fillStyle = '#111d2e'
+      ] as const
+      for (const [index, [text, x, y]] of nodes.entries()) {
+        const selected = display === 'retrieval' && index === active + 1
+        ctx.fillStyle = selected ? '#23453f' : '#111d2e'
         ctx.fillRect(x, y, 197, 74)
-        panel(ctx, x, y, 197, 74, '#638daa')
+        panel(ctx, x, y, 197, 74, selected ? '#a6dfc4' : '#638daa')
         label(ctx, text, x + 21, y + 45, INK)
       }
-      label(ctx, display === 'retrieval' ? 'MATLAB documentation · FAISS' : WORKS[1].name, 86, 483)
+      label(ctx, display === 'retrieval' ? TRACE[active].action : WORKS[1].name, 86, 483)
       break
     }
     case 'terrain':
@@ -145,14 +153,18 @@ function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: n
       ctx.fillText(WORKS[2].name, 74, 286)
       label(ctx, 'ISRO Bhuvan', 77, 328)
       if (display === 'voice') {
+        const language = active === 1 ? 'Hindi' : 'English'
         ctx.fillStyle = '#0c1828'
-        ctx.fillRect(66, 433, 890, 96)
+        ctx.fillRect(66, 423, 890, 123)
         ctx.fillStyle = '#aad6fa'
         for (let i = 0; i < 44; i++) {
-          const height = 5 + Math.abs(Math.sin(i * 1.83)) * Math.sin(i / 44 * Math.PI) * 54
-          ctx.fillRect(82 + i * 14, 481 - height / 2, 4, height)
+          const height = 4 + Math.abs(Math.sin(i * (active === 1 ? 1.24 : 1.83))) * Math.sin(i / 44 * Math.PI) * 47
+          ctx.fillRect(82 + i * 14, 460 - height / 2, 4, height)
         }
-        label(ctx, 'English · हिन्दी', 716, 489, CYAN)
+        label(ctx, active === 1 ? 'हिन्दी' : language, 785, 468, CYAN)
+        ctx.fillStyle = INK
+        ctx.font = '28px system-ui, sans-serif'
+        ctx.fillText(VOICE[language], 82, 526, 850)
       }
       break
     }
@@ -185,14 +197,13 @@ function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: n
       ctx.lineTo(66, 513)
       ctx.closePath()
       ctx.fill()
-      for (let i = 0; i < 2500; i++) {
-        const x = 66 + ((Math.imul(i, 173) ^ (i >>> 2)) % 446)
-        const y = 193 + ((Math.imul(i, 137) ^ (i >>> 4)) % 320)
-        ctx.fillStyle = i % 9 > 4 ? '#9f87fd6b' : '#72d9ff67'
-        ctx.fillRect(x, y, 3 + (i % 4), 2 + (i % 3))
+      const split = 892 * active / 100
+      if (noise) {
+        ctx.fillStyle = noise
+        ctx.fillRect(66, 193, split, 320)
       }
       ctx.fillStyle = CYAN
-      ctx.fillRect(511, 193, 3, 320)
+      ctx.fillRect(66 + Math.min(889, split), 193, 3, 320)
       label(ctx, 'PERTURBED', 79, 546)
       label(ctx, 'PURIFIED', 782, 546, CYAN)
       break
@@ -262,11 +273,51 @@ function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: n
       ctx.fillStyle = '#f7e6ce'
       ctx.font = '500 32px system-ui, sans-serif'
       ctx.fillText(featured.event, 519, 303, 353)
-      label(ctx, featured.context, 519, 359, accent)
+      if (featured.context) label(ctx, featured.context, 519, 359, accent)
+      break
+    }
+    case 'contact': {
+      const edge = '#9c7759'
+      panel(ctx, 72, 196, 180, 121, edge)
+      ctx.beginPath()
+      ctx.moveTo(74, 202)
+      ctx.lineTo(162, 263)
+      ctx.lineTo(250, 202)
+      ctx.strokeStyle = accent
+      ctx.stroke()
+      ctx.fillStyle = '#f7e6ce'
+      ctx.font = '600 99px system-ui, sans-serif'
+      ctx.fillText('Let’s talk.', 302, 281, 607)
+      ctx.font = '500 44px system-ui, sans-serif'
+      ctx.fillText(CONTACT.email, 78, 415, 838)
+      label(ctx, 'GitHub · LinkedIn', 78, 494, accent)
+      break
+    }
+    case 'standby': {
+      panel(ctx, 258, 160, 508, 280, '#507288')
+      const line = ctx.createLinearGradient(392, 297, 640, 298)
+      line.addColorStop(0, '#e5a86e')
+      line.addColorStop(1, '#76cbe9')
+      ctx.fillStyle = line
+      ctx.fillRect(392, 298, 248, 4)
       break
     }
   }
 
+}
+
+function visionNoise(ctx: CanvasRenderingContext2D) {
+  const tile = document.createElement('canvas')
+  tile.width = 181
+  tile.height = 137
+  const grain = tile.getContext('2d')!
+  for (let i = 0; i < 980; i++) {
+    const x = (Math.imul(i, 173) ^ (i >>> 2)) % tile.width
+    const y = (Math.imul(i, 137) ^ (i >>> 4)) % tile.height
+    grain.fillStyle = i % 9 > 4 ? '#9f87fd6b' : '#72d9ff67'
+    grain.fillRect(x, y, 3 + (i % 4), 2 + (i % 3))
+  }
+  return ctx.createPattern(tile, 'repeat')
 }
 
 function displayTexture(display: Display) {
@@ -274,10 +325,11 @@ function displayTexture(display: Display) {
   canvas.width = WIDTH
   canvas.height = HEIGHT
   const ctx = canvas.getContext('2d')!
-  paintDisplay(ctx, display, 0)
+  const noise = display === 'development' ? visionNoise(ctx) : null
+  paintDisplay(ctx, display, 0, noise)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
-  return { ctx, texture }
+  return { ctx, texture, noise }
 }
 
 function glassTexture() {
@@ -313,6 +365,7 @@ const DISPLAYS = [
 type MonitorMotion = {
   view: MotionValue<StoryView>
   entry: MotionValue<number>
+  demos: MotionValue<DemoReadout>
   onReady: () => void
 }
 
@@ -322,6 +375,10 @@ function screenPage(panel: Panel, scene: SceneName): Display {
   if (panel === 'development' && scene === 'resume') return 'resume'
   if (panel === 'development' && scene === 'skills') return 'skills'
   if (panel === 'about' && scene === 'achievements') return 'achievements'
+  if (scene === 'contact') {
+    if (panel === 'terrain') return 'contact'
+    if (panel === 'about') return 'standby'
+  }
   if (chapterFor(scene) === 'projects') {
     return { development: 'vision', about: 'retrieval', terrain: 'voice' }[panel] as Display
   }
@@ -332,17 +389,17 @@ function screenBrightness(panel: Panel, scene: SceneName) {
   if (scene === 'resume') return panel === 'development' ? 1 : 0.075
   if (scene === 'skills') return panel === 'development' ? 1 : 0.18
   if (scene === 'achievements') return panel === 'about' ? 1 : 0.065
+  if (scene === 'contact') return { development: 0.27, about: 0.6, terrain: 1 }[panel]
   if (chapterFor(scene) === 'projects') return screenPage(panel, scene) === scene ? 1 : 0.20
   return panel === 'development' ? 0.90 : 1
 }
 
-function Monitor({ panel, position, width, height, angle, view, entry, onReady }: typeof DISPLAYS[number] & MonitorMotion) {
-  const { ctx, texture } = useMemo(() => displayTexture(panel), [panel])
+function Monitor({ panel, position, width, height, angle, view, entry, demos, onReady }: typeof DISPLAYS[number] & MonitorMotion) {
+  const { ctx, texture, noise } = useMemo(() => displayTexture(panel), [panel])
   const glass = useMemo(() => panel === 'about' ? glassTexture() : null, [panel])
   const currentDisplay = useRef<MeshBasicMaterial>(null)
   const glassDisplay = useRef<MeshBasicMaterial>(null)
   const painted = useRef<{ page: Display; item: number }>({ page: panel, item: 0 })
-  const ready = useRef(false)
   const standHeight = position[1] - 0.82 - height * 0.35
 
   useEffect(() => () => {
@@ -356,11 +413,15 @@ function Monitor({ panel, position, width, height, angle, view, entry, onReady }
     const toPage = screenPage(panel, to.name)
     const display = mix < 0.5 ? from : to
     const page = mix < 0.5 ? fromPage : toPage
-    const item = page === 'resume' || page === 'skills' ? display.item : 0
+    const readout = demos.get()
+    let item = 0
+    if (page === 'resume' || page === 'skills') item = display.item
+    else if (page === 'vision' || page === 'retrieval') item = readout[page]
+    else if (page === 'voice' && readout.voice === 'Hindi') item = 1
     const reveal = entry.get()
 
     if (painted.current.page !== page || painted.current.item !== item) {
-      paintDisplay(ctx, page, item)
+      paintDisplay(ctx, page, item, noise)
       painted.current = { page, item }
       texture.needsUpdate = true
     }
@@ -385,12 +446,7 @@ function Monitor({ panel, position, width, height, angle, view, entry, onReady }
       <Part size={[width, height, 0.052]} radius={0.017} color="#222a37" metalness={0.58} castShadow />
       <Part size={[width - 0.018, height - 0.018, 0.012]} at={[0, 0, 0.026]} radius={0.01} color="#0b1019" />
       <mesh position={[0, 0.002, SCREEN_DEPTH]}
-        onAfterRender={() => {
-          if (panel === 'about' && !ready.current) {
-            ready.current = true
-            queueMicrotask(onReady)
-          }
-        }}>
+        onAfterRender={onReady}>
         <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
         <meshBasicMaterial ref={currentDisplay} map={texture} toneMapped={false} />
       </mesh>
@@ -412,6 +468,13 @@ function Monitor({ panel, position, width, height, angle, view, entry, onReady }
   )
 }
 
-export function Monitors(props: MonitorMotion) {
-  return DISPLAYS.map((display) => <Monitor key={display.panel} {...display} {...props} />)
+export function Monitors({ onReady, ...motion }: MonitorMotion) {
+  const ready = useRef(false)
+  const onFirstFrame = useCallback(() => {
+    if (ready.current) return
+    ready.current = true
+    queueMicrotask(onReady)
+  }, [onReady])
+
+  return DISPLAYS.map((display) => <Monitor key={display.panel} {...display} {...motion} onReady={onFirstFrame} />)
 }

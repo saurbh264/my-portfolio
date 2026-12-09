@@ -1,6 +1,5 @@
 .setup-stage,
-.setup-hero-shade,
-.setup-reading-shade {
+.setup-hero-shade {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -87,23 +86,12 @@
   background: linear-gradient(90deg, #101218 0%, #101218ed 18%, #1012189c 29%, #10121800 43%);
 }
 
-.setup-reading-shade {
-  z-index: 2;
-  background: linear-gradient(90deg, #10121815, #10121821 45%, #101218e5 68%, #101218 100%);
-}
-
-main[data-reduced='true'] .resume { background: #101218d9; }
-
 .setup-hero {
-  --setup-inset: clamp(24px, 5.15vw, 120px);
-  --setup-ink: #f2f3f7;
-  --setup-muted: #bdc5d3;
-  --setup-signal: #73d9f1;
   font-family: system-ui, sans-serif;
   color: var(--setup-ink);
 }
 
-.setup-hero[data-travel='true'] { padding-bottom: clamp(230px, 51svh, 560px); }
+.setup-hero[data-runway='true'] { padding-bottom: clamp(230px, 51svh, 560px); }
 
 .setup-hero-frame {
   position: relative;

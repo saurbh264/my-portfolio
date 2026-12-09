@@ -1,13 +1,15 @@
-import { Component, lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'framer-motion'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
+import DeskControls, { type DeskControlsProps, type Lighting } from './ui/DeskControls'
 import LoadingScreen from './ui/LoadingScreen'
 import useWorkstationEntry from './ui/useWorkstationEntry'
 import usePortfolioStory from './ui/usePortfolioStory'
 import { ABOUT } from './data/profile'
+import { INITIAL_READOUT, type DemoReadout } from './data/demoReadout'
 import { CHAPTERS, chapterFor, type Chapter, type ViewportFrame } from './scene/story'
 import './workstation.css'
 
@@ -15,6 +17,7 @@ const Scene = lazy(() => import('./scene/Scene'))
 const travelMode = mediaQuery('(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)')
 const reducedMotionMode = mediaQuery('(prefers-reduced-motion: reduce)')
 const surnameAt = ABOUT.name.lastIndexOf(' ')
+const LIGHT_MIX = { chapter: 0, warm: 1, cool: -1 }
 
 function mediaQuery(query: string) {
   return {
@@ -56,15 +59,52 @@ function ChapterNavigation({ active }: { active: Chapter }) {
   )
 }
 
-function Hero({ innerRef, travel, entry }: {
-  innerRef: Ref<HTMLElement>
+function DeskMenu({ settings }: { settings: DeskControlsProps }) {
+  const [open, setOpen] = useState(false)
+  const menu = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !menu.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+    }
+  }, [open])
+
+  return (
+    <div className="setup-desk-menu" ref={menu}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          setOpen(false)
+          button.current?.focus()
+        }
+      }}>
+      <button ref={button} type="button" className="setup-desk-toggle" aria-expanded={open}
+        aria-label="Desk controls" aria-controls="setup-desk-panel" onClick={() => setOpen(!open)}>
+        <i aria-hidden="true" />Desk
+      </button>
+      <div className="setup-desk-panel" id="setup-desk-panel" hidden={!open}>
+        <DeskControls {...settings} />
+      </div>
+    </div>
+  )
+}
+
+function Hero({ travel, runway, entry }: {
   travel: boolean
+  runway: boolean
   entry: MotionValue<number>
 }) {
   const identityY = useTransform(entry, [0.15, 0.88], [9, 0])
 
   return (
-    <section className="setup-hero" ref={innerRef} data-travel={travel} id="top" data-scene-cue="about" tabIndex={-1}>
+    <section className="setup-hero" data-travel={travel} data-runway={runway} id="top" data-scene-cue="about" tabIndex={-1}>
       <div className="setup-hero-frame" data-scene-window="about">
         <motion.div className="setup-identity" style={{ y: identityY }}>
           <p className="setup-location">{ABOUT.location}</p>
@@ -110,36 +150,54 @@ export default function App() {
   const [sceneStatus, setSceneStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const onSceneReady = useCallback(() => setSceneStatus((status) => status === 'failed' ? status : 'ready'), [])
   const onSceneFailure = useCallback(() => setSceneStatus('failed'), [])
-  const reducedMotion = useSyncExternalStore(reducedMotionMode.subscribe, reducedMotionMode.matches)
+  const systemReduced = useSyncExternalStore(reducedMotionMode.subscribe, reducedMotionMode.matches)
+  const [paused, setPaused] = useState(false)
+  const [lighting, setLighting] = useState<Lighting>('chapter')
+  const [customCursor, setCustomCursor] = useState(true)
+  const reducedMotion = systemReduced || paused
   const wide = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
   const travel = wide && !reducedMotion && sceneStatus === 'ready'
 
   const pageRef = useRef<HTMLDivElement>(null)
-  const heroRef = useRef<HTMLElement>(null)
   const { active, view, scrollY } = usePortfolioStory(pageRef, wide, travel)
   const { entry, entered, finishIntro } = useWorkstationEntry(sceneStatus === 'ready', reducedMotion, scrollY)
   const chapter = chapterFor(active.name)
   const clipPath = useTransform(view, ({ frame }) => stageClip(frame))
-  const bug = useMotionValue(0)
+  const light = useMotionValue(0)
+  const demos = useMotionValue(INITIAL_READOUT)
+  const settings: DeskControlsProps = {
+    lighting, onLighting: setLighting, paused, systemReduced, onPaused: setPaused,
+    customCursor, onCustomCursor: setCustomCursor,
+  }
 
-  function playBug(caught: boolean) {
-    bug.jump(0)
-    if (caught && reducedMotion) bug.jump(1)
-    else if (caught) animate(bug, 1, { duration: 0.72, ease: 'easeInOut' })
+  useEffect(() => {
+    const target = LIGHT_MIX[lighting]
+    if (reducedMotion) {
+      light.jump(target)
+    } else if (light.get() !== target) {
+      const transition = animate(light, target, { duration: 0.4, ease: 'easeOut' })
+      return () => transition.stop()
+    }
+  }, [light, lighting, reducedMotion])
+
+  function updateDemo(change: Partial<DemoReadout>) {
+    demos.set({ ...demos.get(), ...change })
   }
 
   return (
     <>
       <LoadingScreen sceneReady={sceneStatus !== 'loading'} onFinished={finishIntro} />
 
-      <div className="setup-page" ref={pageRef} data-chapter={chapter} data-scene={sceneStatus}>
+      <div className="setup-page" ref={pageRef} data-chapter={chapter} data-scene={sceneStatus}
+        data-lighting={lighting} data-motion={reducedMotion ? 'paused' : 'playing'} data-cursor={customCursor}>
         <motion.div className="setup-stage" data-scene={sceneStatus} data-entered={entered} style={{ clipPath }} aria-hidden="true">
           <div className="setup-fallback"><i /><i /><i /></div>
           {sceneStatus !== 'failed' && (
             <div className="setup-render">
               <SceneBoundary onFailure={onSceneFailure}>
                 <Suspense fallback={null}>
-                  <Scene view={view} entry={entry} bug={bug} onReady={onSceneReady} onFailure={onSceneFailure} />
+                  <Scene view={view} entry={entry} light={light} demos={demos} compact={!wide}
+                    ambient={entered && !reducedMotion} onReady={onSceneReady} onFailure={onSceneFailure} />
                 </Suspense>
               </SceneBoundary>
             </div>
@@ -147,21 +205,25 @@ export default function App() {
           <div className="setup-hero-shade" />
         </motion.div>
 
+        <a className="setup-skip-link" href="#main-content">Skip to content</a>
         <header className="setup-header">
           <a className="setup-wordmark" href="#top" aria-current={chapter === 'about' ? 'location' : undefined}
             aria-label="The Setup, back to top">
             <span className="setup-glyph" aria-hidden="true"><i /><i /><i /></span>
             The Setup
           </a>
-          <ChapterNavigation active={chapter} />
+          <div className="setup-header-actions">
+            <ChapterNavigation active={chapter} />
+            <DeskMenu settings={settings} />
+          </div>
         </header>
-        <main className="content">
-          <Hero innerRef={heroRef} travel={travel} entry={entry} />
+        <main className="content" id="main-content" tabIndex={-1}>
+          <Hero travel={travel} runway={wide && !systemReduced && sceneStatus === 'ready'} entry={entry} />
           <Resume active={active.name === 'resume' ? active.item : -1} />
-          <Works active={chapter === 'projects' ? active.name : undefined} />
+          <Works active={chapter === 'projects' ? active.name : undefined} reduced={reducedMotion} onDemoChange={updateDemo} />
           <Credentials active={active.name === 'skills' ? active.item : -1} />
         </main>
-        <Footer onCatch={playBug} />
+        <Footer settings={settings} />
       </div>
     </>
   )

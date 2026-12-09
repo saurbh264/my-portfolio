@@ -76,7 +76,7 @@ export const RESUME: { title: string; entries: ResumeEntry[] } = {
       role: 'Software Development Engineer I · On-site',
       points: [
         'Revamped the Nexta Meishi marketing site from requirements through deployment.',
-        'Deployed the site on Amazon EC2 with Docker and GitHub Actions. Also worked with AWS Lambda.',
+        'Deployed the site on Amazon ECS with Docker and GitHub Actions. Also worked with AWS Lambda.',
         'Five-year Japan work visa.',
       ],
     },

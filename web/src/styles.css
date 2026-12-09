@@ -66,157 +66,6 @@ canvas {
   z-index: 10;
 }
 
-/* Frost the area behind the timeline while keeping the text layer clear. */
-.glass-rail {
-  position: fixed;
-  top: -2px;
-  right: -2px;
-  bottom: -2px;
-  width: min(680px, 52vw);
-  z-index: 3;
-  pointer-events: none;
-  background: rgba(10, 14, 22, 0.14);
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
-  -webkit-mask: linear-gradient(to right, transparent 0%, #000 46%);
-  mask: linear-gradient(to right, transparent 0%, #000 46%);
-}
-
-/* Résumé timeline */
-.resume {
-  padding: 20vh 24px 20vh;
-}
-
-.resume-title {
-  /* Align the heading with the timeline. */
-  width: min(480px, 90vw);
-  margin: 0 6vw 0 auto;
-  text-align: left;
-  font-family: 'Cormorant Upright', serif;
-  font-weight: 600;
-  font-size: clamp(28px, 5vw, 56px);
-  letter-spacing: 0.02em;
-  color: var(--ink);
-}
-
-.timeline {
-  position: relative;
-  width: min(480px, 90vw);
-  /* Leave the left side open for the 3D model. */
-  margin: 8vh 6vw 0 auto;
-}
-
-/* Vertical timeline */
-.timeline::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 8px;
-  bottom: 8px;
-  width: 1px;
-  background: linear-gradient(rgba(244, 241, 234, 0.28), rgba(244, 241, 234, 0.04));
-}
-
-.tl-entry {
-  position: relative;
-  padding-left: 34px;
-  /* Give the camera time to settle at each anchor as the user scrolls. */
-  padding-bottom: 46vh;
-}
-
-.tl-entry:last-child {
-  /* Leave enough trailing space for the final entry to reach the camera stop at 30vh. */
-  padding-bottom: 38vh;
-}
-
-.tl-dot {
-  position: absolute;
-  left: 0;
-  top: 6px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #ffd9b3;
-  box-shadow: 0 0 0 4px rgba(255, 217, 179, 0.12);
-}
-
-.tl-period {
-  font-family: 'Helvetica Neue', system-ui, sans-serif;
-  font-size: 13px;
-  letter-spacing: 0.18em;
-  color: rgba(244, 241, 234, 0.72);
-  margin-bottom: 0.6em;
-}
-
-.tl-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.tl-place {
-  font-size: clamp(18px, 2.4vw, 26px);
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--ink);
-}
-
-/* Use a light chip behind the dark studio logos. */
-.tl-logo-chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 5px;
-  background: var(--ink);
-  border-radius: 9px;
-}
-
-.tl-logo-chip img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.tl-role {
-  margin-top: 0.35em;
-  font-size: 15px;
-  color: rgba(244, 241, 234, 0.8);
-}
-
-.tl-points {
-  margin-top: 1.1em;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6em;
-}
-
-.tl-points li {
-  position: relative;
-  padding-left: 1.1em;
-  font-size: 14px;
-  line-height: 1.6;
-  color: rgba(244, 241, 234, 0.95);
-}
-
-.tl-points li::before {
-  content: '—';
-  position: absolute;
-  left: 0;
-  color: var(--muted);
-}
-
-/* Darken the scene behind the gallery without dimming the text. */
-.stage-fog {
-  position: fixed;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-
 /* Full-screen work details */
 .wk-detail-backdrop {
   position: fixed;
@@ -478,56 +327,9 @@ canvas {
   gap: 0.6em;
 }
 
-/* ==================================================================
-   Mobile layout (640px and narrower)
-   ================================================================== */
-@media (max-width: 640px) {
-  /* Place timeline copy on a translucent card and outline the title for contrast. */
-  .tl-body {
-    background: rgba(10, 13, 20, 0.4);
-    border-radius: 16px;
-    padding: 20px 22px;
-  }
-  .resume-title {
-    text-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.6);
-  }
-
-  /* Full-width timeline copy uses the card background on mobile. */
-  .glass-rail {
-    display: none;
-  }
-}
-
-/* Project screening rooms */
-.exhibit-gallery {
-  --project-accent: #eecba5;
-  position: relative;
-  isolation: isolate;
-}
-.wk-gallery { position: relative; }
-.wk-gallery-sticky { position: sticky; top: 0; height: 100vh; overflow: clip; }
-.wk-track { display: flex; width: max-content; height: 100%; padding-left: var(--exhibit-width, 100vw); }
-.exhibit-index {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 20px clamp(24px, 5vw, 80px);
-  border-bottom: 1px solid var(--line);
-  background: rgba(12, 15, 20, 0.72);
-  backdrop-filter: blur(12px);
-}
-.exhibit-index h2 {
-  color: var(--ink);
-  font: 600 clamp(22px, 2.5vw, 36px) / 1 'Cormorant Upright', serif;
-}
-.exhibit-index nav, .artifact-switch { display: flex; align-items: center; gap: 5px; }
-.exhibit-index button, .artifact-switch button {
+/* Exhibit controls and case-study metadata */
+.artifact-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.artifact-switch button {
   padding: 8px clamp(7px, 1.2vw, 17px);
   border: 1px solid transparent;
   background: transparent;
@@ -538,38 +340,13 @@ canvas {
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, background-color 0.2s;
 }
-.exhibit-index button[aria-current], .artifact-switch button[aria-pressed='true'] {
+.artifact-switch button[aria-pressed='true'] {
   border-color: var(--line);
   background: rgba(244, 241, 234, 0.07);
   color: var(--project-accent);
 }
-.exhibit-index button:hover, .artifact-switch button:hover { color: #fff; }
-.exhibit-gallery :focus-visible, .credentials :focus-visible {
-  outline: 2px solid #ffd9b3;
-  outline-offset: 4px;
-}
-.project-exhibit {
-  position: relative;
-  display: grid;
-  flex: none;
-  grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr);
-  align-items: center;
-  gap: clamp(24px, 5vw, 92px);
-  width: var(--exhibit-width, 100vw);
-  height: 100%;
-  padding: clamp(84px, 12vh, 130px) clamp(26px, 7vw, 132px) clamp(40px, 8vh, 90px);
-  background: radial-gradient(ellipse at 78% 42%, #303039 0%, #151920 55%, #10141a 86%);
-  color: var(--ink);
-}
-.project-exhibit:nth-child(2) {
-  --project-accent: #b4dbc6;
-  background: radial-gradient(ellipse at 76% 43%, #293937 0%, #141e21 51%, #101619 86%);
-}
-.project-exhibit:nth-child(3) {
-  --project-accent: #f5cc9b;
-  background: radial-gradient(ellipse at 76% 45%, #3b3040 0%, #221a2a 54%, #15131d 86%);
-}
-.exhibit-meta, .artifact-top, .artifact-fact span, .diff-label, .honors-feature-copy > span {
+.artifact-switch button:hover { color: #fff; }
+.exhibit-meta, .artifact-top, .artifact-fact span, .diff-label {
   font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
   font-size: 11px;
   letter-spacing: 0.09em;
@@ -577,12 +354,6 @@ canvas {
   text-transform: uppercase;
 }
 .exhibit-meta { color: var(--project-accent, #eecba5); }
-.exhibit-copy h3 {
-  margin: clamp(13px, 2vh, 24px) 0;
-  font: 600 clamp(41px, 6vw, 108px) / .84 'Cormorant Upright', serif;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
-}
 .exhibit-summary {
   max-width: 34ch;
   color: #dedad2;
@@ -616,10 +387,6 @@ canvas {
 .exhibit-action span, .chapter-next span { transition: transform 0.26s ease; }
 .exhibit-action:hover span { transform: translate(3px, -3px); }
 .chapter-next:hover span { transform: translateY(3px); }
-.exhibit-art { min-width: 0; }
-.wk-progress { position: absolute; right: 6vw; bottom: 22px; width: min(210px, 23vw); height: 2px; overflow: hidden; background: var(--line); }
-.wk-progress-fill { width: 100%; height: 100%; transform-origin: left; background: #ffd9b3; }
-
 /* Interactive, project-specific figures */
 .artifact {
   display: grid;
@@ -718,147 +485,6 @@ dialog.project-dialog {
 .project-dialog .wk-detail-title { margin-top: 12px; font: 600 clamp(36px, 5vw, 72px) / .94 'Cormorant Upright', serif; }
 .project-dialog .wk-detail-link + .wk-detail-link { margin-left: 12px; }
 body:has(dialog.project-dialog[open]) { overflow: hidden; }
-
-/* Vertical chapters */
-.credentials { color: var(--ink); }
-.skill-chapter, .honors-chapter {
-  padding: clamp(75px, 14vh, 148px) clamp(24px, 8vw, 148px);
-}
-.skill-chapter {
-  display: grid;
-  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
-  align-items: start;
-  gap: clamp(26px, 7vw, 112px);
-  background: radial-gradient(ellipse at 10% 22%, #243330 0%, #161f23 38%, #11161d 74%);
-  border-top: 1px solid var(--line);
-}
-.skill-sticky { position: sticky; top: clamp(30px, 15vh, 132px); }
-.skill-sticky h2, .honors-chapter h2 {
-  font: 600 clamp(53px, 8.2vw, 136px) / .88 'Cormorant Upright', serif;
-  letter-spacing: -0.056em;
-}
-.skill-index {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-  margin: 36px 0 6px;
-  padding-left: 18px;
-}
-.skill-index-track {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 1px;
-  background: var(--line);
-}
-.skill-index-track > span { display: block; height: 100%; background: #b1d4bf; transform-origin: top; }
-.skill-index a { color: #bcc7c4; font-size: 13px; text-decoration: none; }
-.skill-index a[aria-current], .skill-index a:hover { color: #f0fff2; }
-.skill-panel {
-  min-height: clamp(166px, 26vh, 246px);
-  padding: clamp(18px, 3vw, 42px);
-  scroll-margin-top: 8vh;
-  border: 1px solid var(--line);
-  background: rgba(26, 34, 39, 0.66);
-  transition: border-color .4s ease, background-color .4s ease;
-}
-.skill-panel + .skill-panel { margin-top: clamp(12px, 2.5vh, 26px); }
-.skill-panel[data-active='true'] { border-color: #b4dbc683; background: #273734; }
-.skill-panel header { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
-.skill-panel h3 { font: 600 clamp(27px, 4vw, 56px) / .99 'Cormorant Upright', serif; }
-.skill-panel p { max-width: 58ch; margin-top: 12px; color: #dbe2dc; font-size: 14px; line-height: 1.6; }
-.skill-panel ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; list-style: none; }
-.skill-panel li { padding: 5px 8px; border: 1px solid var(--line); color: #d5ddda; font-size: 11px; }
-.skill-panel-mark { display: flex; align-items: end; gap: 4px; min-width: 24px; height: 23px; }
-.skill-panel-mark i { width: 3px; height: 40%; background: #a4d1b6; transform: scaleY(.5); transform-origin: bottom; transition: transform .5s; }
-.skill-panel-mark i:nth-child(2) { height: 67%; transition-delay: .05s; }
-.skill-panel-mark i:nth-child(3) { height: 100%; transition-delay: .11s; }
-.skill-panel[data-active='true'] .skill-panel-mark i { transform: scaleY(1); }
-
-.honors-chapter {
-  position: relative;
-  background: radial-gradient(ellipse at 36% 60%, #30271e 0%, #1c1b20 51%, #12161c 87%);
-  border-top: 1px solid var(--line);
-}
-.honors-chapter h2 { margin-bottom: clamp(32px, 7vh, 90px); }
-.honors-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 70px); }
-.honors-feature {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 340px;
-  overflow: hidden;
-  isolation: isolate;
-  border: 1px solid #b8875c62;
-  background: radial-gradient(ellipse at 50% 50%, #5b3e2c 0%, #2d2424 48%, #19191e 88%);
-}
-.honors-orbits { position: absolute; z-index: -1; width: 83%; aspect-ratio: 1; pointer-events: none; }
-.honors-orbits i { position: absolute; inset: 3%; border: 1px solid #eec29445; border-radius: 50%; }
-.honors-orbits i:nth-child(2) { inset: 8% 13%; transform: rotate(45deg); }
-.honors-orbits i:nth-child(3) { inset: 12% 24%; transform: rotate(-55deg); }
-.honors-orbits i:nth-child(4) { inset: 22% 13%; transform: rotate(65deg); }
-.honors-orbits i:nth-child(5) { inset: 28% 14%; transform: rotate(-25deg); }
-.honors-feature-copy { padding: 38px 14px; text-align: center; }
-.honors-feature-copy > span { color: #f0c697; }
-.honors-feature-copy strong {
-  display: block;
-  color: #f7d6b0;
-  font: 600 clamp(105px, 18vw, 250px) / .92 'Cormorant Upright', serif;
-  letter-spacing: -.07em;
-  margin: .09em .06em .16em 0;
-}
-.honors-feature-copy h3 { font-size: clamp(15px, 2.1vw, 26px); font-weight: 500; }
-.honors-feature-copy p { margin-top: 6px; color: #e0cbb9; font-size: 13px; }
-.honors-list { display: grid; list-style: none; }
-.honors-list li { position: relative; display: grid; grid-template-columns: .7fr 1fr; align-items: center; gap: 12px; padding: 15px 0; }
-.honors-line { position: absolute; top: 0; left: 0; width: 100%; height: 1px; background: #d9a37a67; transform-origin: left; }
-.honors-rank strong { display: block; color: #f2c993; font: 600 clamp(34px, 5vw, 69px) / 1.05 'Cormorant Upright', serif; }
-.honors-rank small, .honors-list p { display: block; color: #d5c9c0; font-size: 12px; margin-top: 5px; }
-.honors-list h3 { font-size: clamp(13px, 1.6vw, 19px); font-weight: 500; }
-
-@media (max-width: 760px), (prefers-reduced-motion: reduce) {
-  .exhibit-gallery .wk-gallery { height: auto !important; }
-  .exhibit-gallery .wk-gallery-sticky { position: static; height: auto; overflow: visible; }
-  .exhibit-gallery .wk-track { width: 100%; flex-direction: column; padding-left: 0; transform: none !important; }
-  .exhibit-index { position: sticky; top: 0; }
-  .project-exhibit { width: 100%; height: auto; min-height: 0; padding-top: 48px; scroll-margin-top: 76px; }
-  .exhibit-art { transform: none !important; }
-  .exhibit-gallery .wk-progress { display: none; }
-}
-
-@media (max-width: 760px) {
-  .exhibit-index { padding: 12px 15px; }
-  .exhibit-index h2 { font-size: 22px; }
-  .exhibit-index button { font-size: 11px; }
-  .project-exhibit { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 23px; }
-  .exhibit-copy h3 { font-size: clamp(42px, 10.5vw, 68px); }
-  .artifact { gap: 11px; }
-  .artifact-top, .artifact-fact span { font-size: 9px; }
-  .mat-console, .voice-display { min-height: 205px; }
-  .diff-image { min-height: 155px; }
-  .skill-chapter, .honors-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .skill-sticky { position: static; }
-  .skill-sticky h2 br, .honors-chapter h2 br { display: none; }
-  .skill-index { margin-top: 25px; gap: 10px; }
-  .skill-panel { min-height: 0; }
-  .honors-feature { min-height: 250px; }
-}
-
-@media (max-height: 690px) and (min-width: 761px) {
-  .project-exhibit { padding-block: 75px 38px; }
-  .exhibit-copy h3 { font-size: clamp(39px, 5vw, 75px); }
-  .artifact { gap: 8px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:has(.credentials) { scroll-behavior: auto; }
-  .exhibit-action span, .chapter-next span, .skill-panel, .skill-panel-mark i { transition: none; }
-}
-
-@media (max-width: 350px) {
-  .exhibit-index { align-items: start; flex-direction: column; gap: 6px; }
-  .project-exhibit { scroll-margin-top: 100px; }
-}
 
 /* Contact and closing scene */
 .tl-contact {

@@ -1,25 +1,20 @@
 import { Component, lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
-import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
+import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'framer-motion'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
 import LoadingScreen from './ui/LoadingScreen'
 import useWorkstationEntry from './ui/useWorkstationEntry'
+import usePortfolioStory from './ui/usePortfolioStory'
 import { ABOUT } from './data/profile'
+import { CHAPTERS, chapterFor, type Chapter, type ViewportFrame } from './scene/story'
 import './workstation.css'
 
 const Scene = lazy(() => import('./scene/Scene'))
 const travelMode = mediaQuery('(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)')
 const reducedMotionMode = mediaQuery('(prefers-reduced-motion: reduce)')
 const surnameAt = ABOUT.name.lastIndexOf(' ')
-const chapters = [
-  ['#resume', 'Résumé'],
-  ['#projects', 'Selected work'],
-  ['#skills', 'Skills'],
-  ['#achievements', 'Achievements'],
-  ['#contact', 'Contact'],
-] as const
 
 function mediaQuery(query: string) {
   return {
@@ -32,7 +27,7 @@ function mediaQuery(query: string) {
   }
 }
 
-function ChapterNavigation() {
+function ChapterNavigation({ active }: { active: Chapter }) {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
 
@@ -52,8 +47,9 @@ function ChapterNavigation() {
         Chapters <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
       <ul id="setup-chapters" className="setup-chapters" data-open={open}>
-        {chapters.map(([href, title]) => (
-          <li key={href}><a href={href} onClick={() => setOpen(false)}>{title}</a></li>
+        {CHAPTERS.map(([chapter, title]) => (
+          <li key={chapter}><a href={'#' + chapter} aria-current={active === chapter ? 'location' : undefined}
+            onClick={() => setOpen(false)}>{title}</a></li>
         ))}
       </ul>
     </nav>
@@ -68,15 +64,8 @@ function Hero({ innerRef, travel, entry }: {
   const identityY = useTransform(entry, [0.15, 0.88], [9, 0])
 
   return (
-    <section className="setup-hero" ref={innerRef} data-travel={travel} id="top" tabIndex={-1}>
-      <div className="setup-hero-frame">
-        <header className="setup-header">
-          <a className="setup-wordmark" href="#top" aria-label="The Setup, back to top">
-            <span className="setup-glyph" aria-hidden="true"><i /><i /><i /></span>
-            The Setup
-          </a>
-          <ChapterNavigation />
-        </header>
+    <section className="setup-hero" ref={innerRef} data-travel={travel} id="top" data-scene-cue="about" tabIndex={-1}>
+      <div className="setup-hero-frame" data-scene-window="about">
         <motion.div className="setup-identity" style={{ y: identityY }}>
           <p className="setup-location">{ABOUT.location}</p>
           <h1>{ABOUT.name.slice(0, surnameAt)} <span>{ABOUT.name.slice(surnameAt + 1)}</span></h1>
@@ -91,6 +80,14 @@ function Hero({ innerRef, travel, entry }: {
       </div>
     </section>
   )
+}
+
+function stageClip(frame: ViewportFrame | null) {
+  if (!frame) return 'none'
+  const top = Math.max(0, frame.top)
+  const bottom = Math.max(0, window.innerHeight - frame.bottom)
+  const right = Math.max(0, document.documentElement.clientWidth - frame.right)
+  return `inset(${top}px ${right}px ${bottom}px ${frame.left}px)`
 }
 
 class SceneBoundary extends Component<{ children: ReactNode; onFailure: () => void }, { failed: boolean }> {
@@ -117,51 +114,55 @@ export default function App() {
   const wide = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
   const travel = wide && !reducedMotion && sceneStatus === 'ready'
 
+  const pageRef = useRef<HTMLDivElement>(null)
   const heroRef = useRef<HTMLElement>(null)
-  const { scrollY, scrollYProgress: heroProgress } = useScroll({
-    target: heroRef,
-    offset: ['start start', 'end start'],
-  })
+  const { active, view, scrollY } = usePortfolioStory(pageRef, wide, travel)
   const { entry, entered, finishIntro } = useWorkstationEntry(sceneStatus === 'ready', reducedMotion, scrollY)
-  const cameraProgress = useTransform(heroProgress, [0.17, 0.67], [0, travel ? 1 : 0])
-  const heroShade = useTransform(heroProgress, [0.37, 0.63], [1, 0])
-  const roomDim = useTransform(heroProgress, travel ? [0.59, 0.86] : [0.63, 1], [0, 1])
-  const railOpacity = useTransform(heroProgress, [0.83, 1], [0, 1])
-  const worksRef = useRef<HTMLElement>(null)
-  const { scrollYProgress: worksProgress } = useScroll({
-    target: worksRef,
-    offset: ['start end', 'start center'],
-  })
-  const fogBg = useTransform(worksProgress, [0, 1], ['rgba(8, 11, 18, 0)', 'rgba(8, 11, 18, 0.41)'])
+  const chapter = chapterFor(active.name)
+  const clipPath = useTransform(view, ({ frame }) => stageClip(frame))
+  const bug = useMotionValue(0)
+
+  function playBug(caught: boolean) {
+    bug.jump(0)
+    if (caught && reducedMotion) bug.jump(1)
+    else if (caught) animate(bug, 1, { duration: 0.72, ease: 'easeInOut' })
+  }
 
   return (
     <>
       <LoadingScreen sceneReady={sceneStatus !== 'loading'} onFinished={finishIntro} />
 
-      <div className="setup-stage" data-scene={sceneStatus} data-entered={entered} aria-hidden="true">
-        <div className="setup-fallback"><i /><i /><i /></div>
-        {sceneStatus !== 'failed' && (
-          <div className="setup-render">
-            <SceneBoundary onFailure={onSceneFailure}>
-              <Suspense fallback={null}>
-                <Scene progress={cameraProgress} entry={entry} onReady={onSceneReady} onFailure={onSceneFailure} />
-              </Suspense>
-            </SceneBoundary>
-          </div>
-        )}
-      </div>
-      <motion.div className="setup-hero-shade" style={travel ? { opacity: heroShade } : undefined} aria-hidden="true" />
-      <motion.div className="setup-reading-shade" style={reducedMotion ? { opacity: 0 } : { opacity: roomDim }} aria-hidden="true" />
-      <motion.div className="stage-fog" style={{ background: fogBg }} aria-hidden="true" />
-      <motion.div className="glass-rail" style={reducedMotion ? { opacity: 0 } : { opacity: railOpacity }} aria-hidden="true" />
+      <div className="setup-page" ref={pageRef} data-chapter={chapter} data-scene={sceneStatus}>
+        <motion.div className="setup-stage" data-scene={sceneStatus} data-entered={entered} style={{ clipPath }} aria-hidden="true">
+          <div className="setup-fallback"><i /><i /><i /></div>
+          {sceneStatus !== 'failed' && (
+            <div className="setup-render">
+              <SceneBoundary onFailure={onSceneFailure}>
+                <Suspense fallback={null}>
+                  <Scene view={view} entry={entry} bug={bug} onReady={onSceneReady} onFailure={onSceneFailure} />
+                </Suspense>
+              </SceneBoundary>
+            </div>
+          )}
+          <div className="setup-hero-shade" />
+        </motion.div>
 
-      <main className="content" data-reduced={Boolean(reducedMotion)}>
-        <Hero innerRef={heroRef} travel={travel} entry={entry} />
-        <Resume />
-        <Works innerRef={worksRef} />
-        <Credentials />
-      </main>
-      <Footer />
+        <header className="setup-header">
+          <a className="setup-wordmark" href="#top" aria-current={chapter === 'about' ? 'location' : undefined}
+            aria-label="The Setup, back to top">
+            <span className="setup-glyph" aria-hidden="true"><i /><i /><i /></span>
+            The Setup
+          </a>
+          <ChapterNavigation active={chapter} />
+        </header>
+        <main className="content">
+          <Hero innerRef={heroRef} travel={travel} entry={entry} />
+          <Resume active={active.name === 'resume' ? active.item : -1} />
+          <Works active={chapter === 'projects' ? active.name : undefined} />
+          <Credentials active={active.name === 'skills' ? active.item : -1} />
+        </main>
+        <Footer onCatch={playBug} />
+      </div>
     </>
   )
 }

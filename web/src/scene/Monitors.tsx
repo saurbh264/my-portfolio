@@ -3,10 +3,13 @@ import { useFrame } from '@react-three/fiber'
 import type { MotionValue } from 'framer-motion'
 import { CanvasTexture, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from 'three'
 import { ABOUT, RESUME } from '../data/profile'
+import { WORKS } from '../data/works'
+import { ACHIEVEMENTS, SKILLS } from '../data/credentials'
 import { Part } from './Workstation'
 import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
+import { chapterFor, type SceneName, type StoryView } from './story'
 
-type Display = 'about' | 'development' | 'terrain' | 'resume'
+type Display = 'about' | 'development' | 'terrain' | 'resume' | 'vision' | 'retrieval' | 'voice' | 'skills' | 'achievements'
 
 const INK = '#e9f1fb'
 const MUTED = '#a2b5cc'
@@ -28,19 +31,17 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.stroke()
 }
 
-function displayTexture(display: Display) {
-  const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = HEIGHT
-  const ctx = canvas.getContext('2d')!
+function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: number) {
+  const golden = display === 'achievements'
+  const accent = golden ? '#f0c087' : CYAN
   const base = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT)
-  base.addColorStop(0, '#132132')
-  base.addColorStop(0.7, '#0c1422')
-  base.addColorStop(1, '#14182d')
+  base.addColorStop(0, golden ? '#231d20' : '#132132')
+  base.addColorStop(0.7, golden ? '#161316' : '#0c1422')
+  base.addColorStop(1, golden ? '#3b281d' : '#14182d')
   ctx.fillStyle = base
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
 
-  ctx.strokeStyle = '#203148'
+  ctx.strokeStyle = golden ? '#3b2c27' : '#203148'
   ctx.lineWidth = 1
   ctx.beginPath()
   for (let x = 32; x < WIDTH; x += 40) {
@@ -52,11 +53,15 @@ function displayTexture(display: Display) {
     ctx.lineTo(992, y)
   }
   ctx.stroke()
-  panel(ctx, 32, 28, 960, 540, '#344960')
-  ctx.fillStyle = CYAN
+  panel(ctx, 32, 28, 960, 540, golden ? '#876543' : '#344960')
+  ctx.fillStyle = accent
   ctx.fillRect(58, 59, 9, 9)
-  label(ctx, { about: 'ABOUT', development: 'DEVELOPMENT', terrain: 'EXPLORATION', resume: 'CAREER TIMELINE' }[display], 84, 73, CYAN)
-  ctx.fillStyle = '#33455c'
+  label(ctx, {
+    about: 'ABOUT', development: 'DEVELOPMENT', terrain: 'EXPLORATION', resume: 'CAREER TIMELINE',
+    vision: 'SELECTED WORK / COMPUTER VISION', retrieval: 'SELECTED WORK / RETRIEVAL', voice: 'SELECTED WORK / VOICE',
+    skills: 'TECHNICAL SKILLS', achievements: 'COMPETITION RESULTS',
+  }[display], 84, 73, accent)
+  ctx.fillStyle = golden ? '#76543c' : '#33455c'
   ctx.fillRect(58, 99, 908, 2)
 
   switch (display) {
@@ -82,7 +87,13 @@ function displayTexture(display: Display) {
       label(ctx, 'Tokyo, Japan', 68, 494, CYAN)
       break
     }
-    case 'development': {
+    case 'development':
+    case 'retrieval': {
+      if (display === 'retrieval') {
+        ctx.font = '600 53px system-ui, sans-serif'
+        ctx.fillStyle = INK
+        ctx.fillText(WORKS[1].name, 65, 167)
+      }
       ctx.strokeStyle = '#527e9e'
       ctx.lineWidth = 3
       ctx.beginPath()
@@ -108,10 +119,11 @@ function displayTexture(display: Display) {
         panel(ctx, x, y, 197, 74, '#638daa')
         label(ctx, text, x + 21, y + 45, INK)
       }
-      label(ctx, 'MATFix AI', 86, 483)
+      label(ctx, display === 'retrieval' ? 'MATLAB documentation · FAISS' : WORKS[1].name, 86, 483)
       break
     }
-    case 'terrain': {
+    case 'terrain':
+    case 'voice': {
       for (let i = 0; i < 13; i++) {
         const radius = 24 + i * 18
         ctx.beginPath()
@@ -130,8 +142,59 @@ function displayTexture(display: Display) {
       }
       ctx.fillStyle = INK
       ctx.font = '600 49px system-ui, sans-serif'
-      ctx.fillText('SAARTHI', 74, 286)
+      ctx.fillText(WORKS[2].name, 74, 286)
       label(ctx, 'ISRO Bhuvan', 77, 328)
+      if (display === 'voice') {
+        ctx.fillStyle = '#0c1828'
+        ctx.fillRect(66, 433, 890, 96)
+        ctx.fillStyle = '#aad6fa'
+        for (let i = 0; i < 44; i++) {
+          const height = 5 + Math.abs(Math.sin(i * 1.83)) * Math.sin(i / 44 * Math.PI) * 54
+          ctx.fillRect(82 + i * 14, 481 - height / 2, 4, height)
+        }
+        label(ctx, 'English · हिन्दी', 716, 489, CYAN)
+      }
+      break
+    }
+    case 'vision': {
+      ctx.font = '600 45px system-ui, sans-serif'
+      ctx.fillStyle = INK
+      ctx.fillText(WORKS[0].name, 65, 163, 884)
+      const sky = ctx.createLinearGradient(0, 195, 0, 487)
+      sky.addColorStop(0, '#142b51')
+      sky.addColorStop(1, '#536483')
+      ctx.fillStyle = sky
+      ctx.fillRect(66, 193, 892, 320)
+      const orb = ctx.createRadialGradient(726, 295, 4, 726, 295, 71)
+      orb.addColorStop(0, '#aff4ff')
+      orb.addColorStop(1, '#50bbe8')
+      ctx.fillStyle = orb
+      ctx.beginPath()
+      ctx.arc(726, 295, 69, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#182b43'
+      ctx.beginPath()
+      ctx.moveTo(66, 450)
+      ctx.lineTo(274, 314)
+      ctx.lineTo(440, 423)
+      ctx.lineTo(577, 356)
+      ctx.lineTo(717, 414)
+      ctx.lineTo(885, 331)
+      ctx.lineTo(958, 402)
+      ctx.lineTo(958, 513)
+      ctx.lineTo(66, 513)
+      ctx.closePath()
+      ctx.fill()
+      for (let i = 0; i < 2500; i++) {
+        const x = 66 + ((Math.imul(i, 173) ^ (i >>> 2)) % 446)
+        const y = 193 + ((Math.imul(i, 137) ^ (i >>> 4)) % 320)
+        ctx.fillStyle = i % 9 > 4 ? '#9f87fd6b' : '#72d9ff67'
+        ctx.fillRect(x, y, 3 + (i % 4), 2 + (i % 3))
+      }
+      ctx.fillStyle = CYAN
+      ctx.fillRect(511, 193, 3, 320)
+      label(ctx, 'PERTURBED', 79, 546)
+      label(ctx, 'PURIFIED', 782, 546, CYAN)
       break
     }
     case 'resume': {
@@ -140,24 +203,81 @@ function displayTexture(display: Display) {
       ctx.fillText(RESUME.title, 65, 193)
       for (const [index, entry] of RESUME.entries.entries()) {
         const y = 222 + index * 59
-        ctx.fillStyle = index === 0 ? '#1e354c' : '#121d2d'
+        ctx.fillStyle = index === active ? '#214058' : '#121d2d'
         ctx.fillRect(66, y, 892, 48)
-        ctx.fillStyle = index === 0 ? CYAN : '#556e88'
+        ctx.fillStyle = index <= active ? CYAN : '#556e88'
         ctx.fillRect(66, y, 4, 48)
         ctx.font = '500 32px system-ui, sans-serif'
-        ctx.fillStyle = index === 0 ? INK : MUTED
+        ctx.fillStyle = index === active ? INK : MUTED
         ctx.fillText(entry.place.split(' · ')[0], 86, y + 34, 540)
         ctx.font = '21px ui-monospace, monospace'
-        ctx.fillStyle = index === 0 ? CYAN : MUTED
+        ctx.fillStyle = index === active ? CYAN : MUTED
         ctx.fillText(entry.period, 608, y + 31, 326)
       }
       break
     }
+    case 'skills': {
+      const skill = SKILLS[active]
+      const mint = '#a6dfd6'
+      ctx.font = '600 50px system-ui, sans-serif'
+      ctx.fillStyle = INK
+      ctx.fillText(skill.area, 64, 176, 892)
+      ctx.beginPath()
+      ctx.moveTo(276, 279)
+      ctx.lineTo(748, 279)
+      ctx.moveTo(512, 279)
+      ctx.lineTo(512, 350)
+      ctx.moveTo(276, 350)
+      ctx.lineTo(748, 350)
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#568b87'
+      ctx.stroke()
+      skill.tools.slice(0, 4).forEach((tool, index) => {
+        const x = index % 2 ? 588 : 116
+        const y = index < 2 ? 246 : 317
+        ctx.fillStyle = '#152735'
+        ctx.fillRect(x, y, 320, 64)
+        panel(ctx, x, y, 320, 64, index === active % 4 ? mint : '#587c96')
+        label(ctx, tool, x + 22, y + 40, index === active % 4 ? mint : INK)
+      })
+      ctx.fillStyle = '#172832'
+      ctx.fillRect(64, 432, 896, 77)
+      ctx.fillStyle = MUTED
+      ctx.font = '25px system-ui, sans-serif'
+      ctx.fillText(skill.practice, 86, 477, 850)
+      break
+    }
+    case 'achievements': {
+      const [featured] = ACHIEVEMENTS
+      const shine = ctx.createLinearGradient(0, 171, 0, 420)
+      shine.addColorStop(0, '#ffe2af')
+      shine.addColorStop(0.52, '#eebf83')
+      shine.addColorStop(1, '#af784e')
+
+      label(ctx, featured.qualifier.toUpperCase(), 77, 172, accent)
+      ctx.fillStyle = shine
+      ctx.font = '620 263px system-ui, sans-serif'
+      ctx.fillText(featured.rank, 62, 420)
+      panel(ctx, 485, 227, 419, 179, '#8d6644')
+      ctx.fillStyle = '#f7e6ce'
+      ctx.font = '500 32px system-ui, sans-serif'
+      ctx.fillText(featured.event, 519, 303, 353)
+      label(ctx, featured.context, 519, 359, accent)
+      break
+    }
   }
 
+}
+
+function displayTexture(display: Display) {
+  const canvas = document.createElement('canvas')
+  canvas.width = WIDTH
+  canvas.height = HEIGHT
+  const ctx = canvas.getContext('2d')!
+  paintDisplay(ctx, display, 0)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
-  return texture
+  return { ctx, texture }
 }
 
 function glassTexture() {
@@ -191,45 +311,73 @@ const DISPLAYS = [
 ] as const
 
 type MonitorMotion = {
-  progress: MotionValue<number>
+  view: MotionValue<StoryView>
   entry: MotionValue<number>
   onReady: () => void
 }
 
-function Monitor({ panel, position, width, height, angle, progress, entry, onReady }: typeof DISPLAYS[number] & MonitorMotion) {
-  const texture = useMemo(() => displayTexture(panel), [panel])
-  const resume = useMemo(() => panel === 'development' ? displayTexture('resume') : null, [panel])
+type Panel = typeof DISPLAYS[number]['panel']
+
+function screenPage(panel: Panel, scene: SceneName): Display {
+  if (panel === 'development' && scene === 'resume') return 'resume'
+  if (panel === 'development' && scene === 'skills') return 'skills'
+  if (panel === 'about' && scene === 'achievements') return 'achievements'
+  if (chapterFor(scene) === 'projects') {
+    return { development: 'vision', about: 'retrieval', terrain: 'voice' }[panel] as Display
+  }
+  return panel
+}
+
+function screenBrightness(panel: Panel, scene: SceneName) {
+  if (scene === 'resume') return panel === 'development' ? 1 : 0.075
+  if (scene === 'skills') return panel === 'development' ? 1 : 0.18
+  if (scene === 'achievements') return panel === 'about' ? 1 : 0.065
+  if (chapterFor(scene) === 'projects') return screenPage(panel, scene) === scene ? 1 : 0.20
+  return panel === 'development' ? 0.90 : 1
+}
+
+function Monitor({ panel, position, width, height, angle, view, entry, onReady }: typeof DISPLAYS[number] & MonitorMotion) {
+  const { ctx, texture } = useMemo(() => displayTexture(panel), [panel])
   const glass = useMemo(() => panel === 'about' ? glassTexture() : null, [panel])
   const currentDisplay = useRef<MeshBasicMaterial>(null)
-  const resumeDisplay = useRef<MeshBasicMaterial>(null)
   const glassDisplay = useRef<MeshBasicMaterial>(null)
+  const painted = useRef<{ page: Display; item: number }>({ page: panel, item: 0 })
   const ready = useRef(false)
   const standHeight = position[1] - 0.82 - height * 0.35
 
   useEffect(() => () => {
     texture.dispose()
-    resume?.dispose()
     glass?.dispose()
-  }, [texture, resume, glass])
+  }, [texture, glass])
 
   useFrame(() => {
-    const t = progress.get()
+    const { from, to, mix } = view.get()
+    const fromPage = screenPage(panel, from.name)
+    const toPage = screenPage(panel, to.name)
+    const display = mix < 0.5 ? from : to
+    const page = mix < 0.5 ? fromPage : toPage
+    const item = page === 'resume' || page === 'skills' ? display.item : 0
     const reveal = entry.get()
+
+    if (painted.current.page !== page || painted.current.item !== item) {
+      paintDisplay(ctx, page, item)
+      painted.current = { page, item }
+      texture.needsUpdate = true
+    }
+
     if (currentDisplay.current) {
-      const intensity = panel === 'development'
-        ? 0.9 * (1 - MathUtils.smoothstep(t, 0.20, 0.41))
-        : MathUtils.lerp(1, 0.085, MathUtils.smoothstep(t, 0.28, 0.89))
+      const intensity = MathUtils.lerp(screenBrightness(panel, from.name), screenBrightness(panel, to.name), mix)
+      const pageFade = fromPage === toPage ? 1 : MathUtils.lerp(0.12, 1, MathUtils.smoothstep(Math.abs(mix - 0.5), 0, 0.31))
       const power = panel === 'about'
         ? 1
         : MathUtils.lerp(0.035, 1, MathUtils.smoothstep(reveal, panel === 'development' ? 0.52 : 0.64, 0.96))
-      currentDisplay.current.color.setScalar(intensity * power)
+      currentDisplay.current.color.setScalar(intensity * power * pageFade)
     }
     if (glassDisplay.current) {
       const opacity = 1 - MathUtils.smoothstep(reveal, 0.30, 0.69)
       glassDisplay.current.opacity = opacity
       glassDisplay.current.visible = opacity > 0
     }
-    if (resumeDisplay.current) resumeDisplay.current.opacity = MathUtils.smoothstep(t, 0.38, 0.65)
   })
 
   return (
@@ -250,12 +398,6 @@ function Monitor({ panel, position, width, height, angle, progress, entry, onRea
         <mesh position={[0, 0.002, SCREEN_DEPTH + 0.001]}>
           <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
           <meshBasicMaterial ref={glassDisplay} map={glass} toneMapped={false} transparent depthWrite={false} />
-        </mesh>
-      )}
-      {resume && (
-        <mesh position={[0, 0.002, SCREEN_DEPTH + 0.001]}>
-          <planeGeometry args={[width - SCREEN_INSET.width, height - SCREEN_INSET.height]} />
-          <meshBasicMaterial ref={resumeDisplay} map={resume} toneMapped={false} transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
       <Part size={[0.061, standHeight, 0.056]} at={[0, 0.82 - position[1] + standHeight / 2, -0.06]}

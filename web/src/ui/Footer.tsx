@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion, useReducedMotion, type Variants } from 'framer-motion'
 import { CONTACT } from '../data/profile'
+import ChapterVisual from './ChapterVisual'
 
 const scurry: Variants = {
   ready: { x: 0, y: 0, rotate: 0 },
@@ -12,7 +13,7 @@ const scurry: Variants = {
   },
 }
 
-function FooterBug() {
+function FooterBug({ onCatch }: { onCatch: (caught: boolean) => void }) {
   const reduce = useReducedMotion()
   const [caught, setCaught] = useState(false)
 
@@ -41,7 +42,10 @@ function FooterBug() {
         </motion.div>
       </div>
       <div className="bug-controls">
-        <button type="button" onClick={() => setCaught((value) => !value)}>
+        <button type="button" onClick={() => {
+          setCaught(!caught)
+          onCatch(!caught)
+        }}>
           {caught ? 'Let it go' : 'Catch the bug'} <span aria-hidden="true">{caught ? '↺' : '↗'}</span>
         </button>
         <p role="status">{caught ? 'Caught. Apparently it was a feature.' : ''}</p>
@@ -50,11 +54,13 @@ function FooterBug() {
   )
 }
 
-export default function Footer() {
+export default function Footer({ onCatch }: { onCatch: (caught: boolean) => void }) {
   return (
-    <footer className="site-footer" id="contact" aria-labelledby="contact-title" tabIndex={-1}>
-      <div className="footer-main">
-        <div className="footer-contact">
+    <footer className="setup-chapter site-footer" id="contact" data-scene-cue="contact"
+      aria-labelledby="contact-title" tabIndex={-1}>
+      <ChapterVisual scene="contact" />
+      <div className="chapter-content">
+        <header className="footer-contact chapter-intro">
           <h2 id="contact-title">Let’s talk.</h2>
           <a className="footer-email" href={'mailto:' + CONTACT.email}>
             {CONTACT.email} <span aria-hidden="true">↗</span>
@@ -63,12 +69,12 @@ export default function Footer() {
             <a href={CONTACT.github}>GitHub <span aria-hidden="true">↗</span></a>
             <a href={CONTACT.linkedin}>LinkedIn <span aria-hidden="true">↗</span></a>
           </nav>
+        </header>
+        <FooterBug onCatch={onCatch} />
+        <div className="footer-colophon">
+          <small>Fuji intro artwork inspired by Studio Ghibli</small>
+          <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
         </div>
-        <FooterBug />
-      </div>
-      <div className="footer-colophon">
-        <small>Fuji intro artwork inspired by Studio Ghibli</small>
-        <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </footer>
   )

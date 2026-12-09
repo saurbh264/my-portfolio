@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import type { MotionValue } from 'framer-motion'
 import { CanvasTexture, MathUtils, SRGBColorSpace, type MeshBasicMaterial } from 'three'
 import { ABOUT, CONTACT, RESUME } from '../data/profile'
@@ -9,11 +9,12 @@ import { TRACE, VOICE, type DemoReadout } from '../data/demoReadout'
 import { Part } from './Workstation'
 import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
 import { chapterFor, type SceneName, type StoryView } from './story'
+import mountainPhoto from '../assets/mountain-photo.webp'
 
 type Display =
   | 'about' | 'development' | 'terrain' | 'resume'
   | 'vision' | 'retrieval' | 'voice' | 'skills' | 'achievements'
-  | 'contact' | 'standby'
+  | 'contact' | 'mountains' | 'standby'
 
 const INK = '#e9f1fb'
 const MUTED = '#a2b5cc'
@@ -35,7 +36,16 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.stroke()
 }
 
-function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: number, noise: CanvasPattern | null) {
+function paintDisplay(ctx: CanvasRenderingContext2D, display: Display, active: number, noise: CanvasPattern | null, photo?: HTMLImageElement) {
+  if (display === 'mountains') {
+    if (photo) {
+      ctx.fillStyle = '#14151c'
+      ctx.fillRect(0, 0, WIDTH, HEIGHT)
+      ctx.drawImage(photo, 12, 12, WIDTH - 24, HEIGHT - 24)
+      return
+    }
+    display = 'standby'
+  }
   const golden = display === 'achievements' || display === 'contact'
   const accent = golden ? '#f0c087' : CYAN
   const base = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT)
@@ -377,7 +387,7 @@ function screenPage(panel: Panel, scene: SceneName): Display {
   if (panel === 'about' && scene === 'achievements') return 'achievements'
   if (scene === 'contact') {
     if (panel === 'terrain') return 'contact'
-    if (panel === 'about') return 'standby'
+    if (panel === 'about') return 'mountains'
   }
   if (chapterFor(scene) === 'projects') {
     return { development: 'vision', about: 'retrieval', terrain: 'voice' }[panel] as Display
@@ -389,7 +399,7 @@ function screenBrightness(panel: Panel, scene: SceneName) {
   if (scene === 'resume') return panel === 'development' ? 1 : 0.075
   if (scene === 'skills') return panel === 'development' ? 1 : 0.18
   if (scene === 'achievements') return panel === 'about' ? 1 : 0.065
-  if (scene === 'contact') return { development: 0.27, about: 0.6, terrain: 1 }[panel]
+  if (scene === 'contact') return { development: 0.27, about: 1, terrain: 0.9 }[panel]
   if (chapterFor(scene) === 'projects') return screenPage(panel, scene) === scene ? 1 : 0.20
   return panel === 'development' ? 0.90 : 1
 }
@@ -399,13 +409,37 @@ function Monitor({ panel, position, width, height, angle, view, entry, demos, on
   const glass = useMemo(() => panel === 'about' ? glassTexture() : null, [panel])
   const currentDisplay = useRef<MeshBasicMaterial>(null)
   const glassDisplay = useRef<MeshBasicMaterial>(null)
-  const painted = useRef<{ page: Display; item: number }>({ page: panel, item: 0 })
+  const painted = useRef<{ page: Display | null; item: number }>({ page: panel, item: 0 })
+  const photo = useRef<HTMLImageElement>()
+  const invalidate = useThree((state) => state.invalidate)
   const standHeight = position[1] - 0.82 - height * 0.35
 
   useEffect(() => () => {
     texture.dispose()
     glass?.dispose()
   }, [texture, glass])
+
+  useEffect(() => {
+    if (panel !== 'about') return
+    let image: HTMLImageElement | undefined
+    const loadContactPhoto = ({ from, to }: StoryView) => {
+      if (image || (from.name !== 'contact' && to.name !== 'contact')) return
+      image = new Image()
+      image.onload = () => {
+        photo.current = image
+        if (painted.current.page === 'mountains') painted.current.page = null
+        if (!document.hidden) invalidate()
+      }
+      image.src = mountainPhoto
+    }
+
+    const stop = view.on('change', loadContactPhoto)
+    loadContactPhoto(view.get())
+    return () => {
+      stop()
+      if (image) image.onload = null
+    }
+  }, [invalidate, panel, view])
 
   useFrame(() => {
     const { from, to, mix } = view.get()
@@ -421,7 +455,7 @@ function Monitor({ panel, position, width, height, angle, view, entry, demos, on
     const reveal = entry.get()
 
     if (painted.current.page !== page || painted.current.item !== item) {
-      paintDisplay(ctx, page, item, noise)
+      paintDisplay(ctx, page, item, noise, photo.current)
       painted.current = { page, item }
       texture.needsUpdate = true
     }

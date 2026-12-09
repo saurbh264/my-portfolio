@@ -105,6 +105,31 @@
   border-block: 1px solid #e6b78738;
 }
 
+.footer-seat { color: var(--setup-muted); }
+
+.footer-seat summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 12px;
+  color: #f2c69b;
+  font: 550 14px / 1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.footer-photo {
+  display: block;
+  width: min(100%, 520px);
+  height: auto;
+  margin-bottom: 16px;
+  padding: 4px;
+  border: 1px solid #e6b78761;
+  border-radius: 8px;
+  background: #201b22;
+}
+
+.footer-seat { margin: -2px 0 15px; }
+.footer-seat p { margin: 0 0 6px; font: 500 14px / 1.5 system-ui, sans-serif; }
+
 .setup-skip-link {
   position: fixed;
   top: 12px;
@@ -159,7 +184,7 @@ html:has(.setup-page[data-motion='paused']) { scroll-behavior: auto; }
 
   .setup-page[data-cursor='true'] :is(p, h1, h2, h3, h4, code, .tl-points li) { cursor: text; }
 
-  .setup-page[data-cursor='true'] :is(a, button, label, input[type='radio'], input[type='checkbox']):not(:disabled) {
+  .setup-page[data-cursor='true'] :is(a, button, label, summary, input[type='radio'], input[type='checkbox']):not(:disabled) {
     cursor: url('./assets/desk-cursor-action.png') 13 13, pointer;
   }
 }
@@ -175,7 +200,7 @@ html:has(.setup-page[data-motion='paused']) { scroll-behavior: auto; }
   .desk-preferences .desk-cursor-setting { display: none; }
   .setup-page[data-cursor='true'],
   .setup-page[data-cursor='true'] :is(p, h1, h2, h3, h4, code, .tl-points li),
-  .setup-page[data-cursor='true'] :is(a, button, label, input[type='radio'], input[type='checkbox']):not(:disabled) {
+  .setup-page[data-cursor='true'] :is(a, button, label, summary, input[type='radio'], input[type='checkbox']):not(:disabled) {
     cursor: revert;
   }
   .setup-header :focus-visible,

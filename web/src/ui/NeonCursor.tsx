@@ -83,7 +83,7 @@ export default function NeonCursor() {
       if (latest && Math.hypot(event.clientX - latest.x, event.clientY - latest.y) < 2) return
 
       points.push({ x: event.clientX, y: event.clientY, at,
-        action: Boolean(target.closest('a, button, label')) })
+        action: Boolean(target.closest('a, button, label, summary')) })
       if (points.length > MAX_POINTS) points.shift()
       if (!frame && points.length > 1) frame = requestAnimationFrame(paint)
     }

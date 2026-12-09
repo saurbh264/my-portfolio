@@ -10,6 +10,7 @@ import LoadingScreen from './ui/LoadingScreen'
 import useWorkstationEntry from './ui/useWorkstationEntry'
 import usePortfolioStory from './ui/usePortfolioStory'
 import { ABOUT } from './data/profile'
+import { DESK_QUOTE } from './data/deskQuote'
 import { INITIAL_READOUT, type DemoReadout } from './data/demoReadout'
 import { CHAPTERS, chapterFor, type Chapter } from './scene/story'
 import './workstation.css'
@@ -112,7 +113,12 @@ function Hero({ travel, runway, entry }: {
           <p className="setup-location">{ABOUT.location}</p>
           <h1>{ABOUT.name.slice(0, surnameAt)} <span>{ABOUT.name.slice(surnameAt + 1)}</span></h1>
           <p className="setup-role">{ABOUT.role}</p>
-          <div className="setup-desk-still" aria-hidden="true" />
+          <div className="setup-desk-preview">
+            <div className="setup-desk-still" aria-hidden="true" />
+            <blockquote className="setup-desk-quote">
+              <p>{DESK_QUOTE[0]}<br /><span>{DESK_QUOTE[1]}</span></p>
+            </blockquote>
+          </div>
           {ABOUT.paragraphs.map((paragraph) => <p className="setup-bio" key={paragraph}>{paragraph}</p>)}
           <a className="setup-action" href="#resume">View résumé <span aria-hidden="true">↓</span></a>
         </motion.div>
@@ -149,6 +155,7 @@ export default function App() {
   const [paused, setPaused] = useState(false)
   const [lighting, setLighting] = useState<Lighting>('chapter')
   const [customCursor, setCustomCursor] = useState(true)
+  const [seatOpen, setSeatOpen] = useState(false)
   const reducedMotion = systemReduced || paused
   const wideViewport = useSyncExternalStore(travelMode.subscribe, travelMode.matches)
   const finePointer = useSyncExternalStore(pointerMode.subscribe, pointerMode.matches)
@@ -161,6 +168,7 @@ export default function App() {
   const { entry, entered, finishIntro } = useWorkstationEntry(scene === 'ready', reducedMotion || !wide, scrollY)
   const chapter = chapterFor(active.name)
   const light = useMotionValue(0)
+  const chairTurn = useMotionValue(0)
   const demos = useMotionValue(INITIAL_READOUT)
   const settings: DeskControlsProps = {
     lighting, onLighting: setLighting, paused, systemReduced, onPaused: setPaused,
@@ -176,6 +184,16 @@ export default function App() {
       return () => transition.stop()
     }
   }, [light, lighting, reducedMotion, wide])
+
+  useEffect(() => {
+    const target = seatOpen && chapter === 'contact' ? 1 : 0
+    if (reducedMotion || !wide) {
+      chairTurn.jump(target)
+    } else if (chairTurn.get() !== target) {
+      const turn = animate(chairTurn, target, { duration: 0.70, ease: [0.24, 0.75, 0.28, 1] })
+      return () => turn.stop()
+    }
+  }, [chapter, chairTurn, reducedMotion, seatOpen, wide])
 
   function updateDemo(change: Partial<DemoReadout>) {
     demos.set({ ...demos.get(), ...change })
@@ -193,7 +211,7 @@ export default function App() {
             <div className="setup-render">
               <SceneBoundary onFailure={onSceneFailure}>
                 <Suspense fallback={null}>
-                  <Scene view={view} entry={entry} light={light} demos={demos}
+                  <Scene view={view} entry={entry} light={light} chairTurn={chairTurn} demos={demos}
                     ambient={entered && !reducedMotion} onReady={onSceneReady} onFailure={onSceneFailure} />
                 </Suspense>
               </SceneBoundary>
@@ -221,7 +239,7 @@ export default function App() {
           <Works active={chapter === 'projects' ? active.name : undefined} reduced={reducedMotion} onDemoChange={updateDemo} />
           <Credentials active={active.name === 'skills' ? active.item : -1} />
         </main>
-        <Footer settings={settings} />
+        <Footer settings={settings} showPhoto={scene === 'static' || scene === 'failed'} onSeatChange={setSeatOpen} />
       </div>
     </>
   )

@@ -4,6 +4,8 @@ import type { MotionValue } from 'framer-motion'
 import { Color, MathUtils, PCFShadowMap, Vector3, type PerspectiveCamera, type PointLight } from 'three'
 import { Monitors } from './Monitors'
 import Workstation from './Workstation'
+import GamingChair from './GamingChair'
+import QuotePoster from './QuotePoster'
 import type { DemoReadout } from '../data/demoReadout'
 import { CENTER_DISPLAY, SCREEN_DEPTH, SCREEN_INSET } from './monitorLayout'
 import type { SceneName, StoryView } from './story'
@@ -69,6 +71,7 @@ type StageMotion = { view: MotionValue<StoryView>; entry: MotionValue<number> }
 
 type StageProps = StageMotion & {
   light: MotionValue<number>
+  chairTurn: MotionValue<number>
   demos: MotionValue<DemoReadout>
   ambient: boolean
   onReady: () => void
@@ -77,7 +80,7 @@ type StageProps = StageMotion & {
 
 const AMBIENT_STAGES = new Set<SceneName>(['about', 'resume', 'vision', 'skills', 'contact'])
 
-function RenderSchedule({ view, entry, light, demos, ambient }: Omit<StageProps, 'onReady' | 'onFailure'>) {
+function RenderSchedule({ view, entry, light, chairTurn, demos, ambient }: Omit<StageProps, 'onReady' | 'onFailure'>) {
   const invalidate = useThree((state) => state.invalidate)
 
   useEffect(() => {
@@ -95,7 +98,8 @@ function RenderSchedule({ view, entry, light, demos, ambient }: Omit<StageProps,
       redraw()
     }
     const listeners = [
-      view.on('change', sync), entry.on('change', sync), light.on('change', redraw), demos.on('change', redraw),
+      view.on('change', sync), entry.on('change', sync), light.on('change', redraw),
+      chairTurn.on('change', redraw), demos.on('change', redraw),
     ]
     document.addEventListener('visibilitychange', sync)
     sync()
@@ -104,7 +108,7 @@ function RenderSchedule({ view, entry, light, demos, ambient }: Omit<StageProps,
       window.clearInterval(ticker)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [ambient, demos, entry, invalidate, light, view])
+  }, [ambient, chairTurn, demos, entry, invalidate, light, view])
 
   return null
 }
@@ -201,16 +205,18 @@ function Room({ onFailure, view, light }: Pick<StageProps, 'onFailure' | 'view' 
   )
 }
 
-export default function Scene({ view, entry, light, demos, ambient, onReady, onFailure }: StageProps) {
+export default function Scene({ view, entry, light, chairTurn, demos, ambient, onReady, onFailure }: StageProps) {
   return (
     <Canvas camera={{ near: 0.045, far: 38 }} frameloop="demand" dpr={[1, 1.4]}
       gl={{ antialias: true, alpha: false, stencil: false }}
       shadows={{ type: PCFShadowMap }}
     >
-      <RenderSchedule view={view} entry={entry} light={light} demos={demos} ambient={ambient} />
+      <RenderSchedule view={view} entry={entry} light={light} chairTurn={chairTurn} demos={demos} ambient={ambient} />
       <CameraRig view={view} entry={entry} />
       <Room onFailure={onFailure} view={view} light={light} />
+      <QuotePoster />
       <Workstation ambient={ambient} light={light} />
+      <GamingChair turn={chairTurn} />
       <Monitors view={view} entry={entry} demos={demos} onReady={onReady} />
     </Canvas>
   )

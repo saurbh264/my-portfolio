@@ -10,12 +10,12 @@ The frozen Fuji intro keeps its original artwork, animation, Skip, Escape, timeo
 
 | Chapter | Workstation and HTML |
 | --- | --- |
-| About | The center display introduces Saurabh. The name, role, biography, and résumé link sit in HTML. |
+| About | The center display introduces Saurabh. A fabric gaming chair and a framed computer science quote are part of the workstation. The quote changes on each page load and is presented beside the workstation still on compact layouts. The name, role, biography, and résumé link sit in HTML. |
 | Résumé | The left display highlights the active stop. The five dated entries form a native vertical timeline. |
 | Selected Work | Diffusion, MATFix, and SAARTHI play across the left, center, and right displays. The range slider, retrieval step, and transcript language update the corresponding monitor. The exhibits scroll vertically and native dialogs show their case studies. |
 | Skills | A lower camera pose includes the PC and keyboard. The left display follows the skill-area index and shows the applicable tools. |
 | Competition Results | The center display features All India Rank 76 as the room turns amber. The results list is readable in HTML. |
-| Contact | The camera returns to a wide view with the invitation on the right display. Email, GitHub, LinkedIn, desk controls, the Fuji credit, and Back to top are available in the footer. |
+| Contact | The camera returns to a wide view. The center display holds the mountain group photo and the right display holds the invitation. Compact and WebGL fallback layouts show the photo in the footer. Pull up a chair opens a note and turns the chair on desktop. |
 | Desk controls | Lighting can follow the chapter or use a warm or cool setting. Pause motion and the reversible custom cursor are accessible from the header and footer. System reduced motion takes precedence. |
 
 Phones, touch tablets, and compact viewports use a still captured from the workstation in the hero. The three interactive exhibits are styled as monitor panels and remain in the reading flow. These layouts keep native scrolling and skip the WebGL download. The Desk lighting setting changes the hero lighting, and the cursor trail appears on fine-pointer devices when motion is enabled.
@@ -28,7 +28,8 @@ Frontend paths are relative to `web/`.
 - `src/ui/usePortfolioStory.ts` measures the semantic chapter anchors. A single scroll observer publishes the active chapter, the adjoining camera poses, and the transition progress. `src/scene/story.ts` holds the shared types and chapter labels.
 - `src/scene/Scene.tsx` owns the camera poses, room lighting, and R3F demand rendering. Ambient frames run at up to 24 Hz on cinematic layouts. The schedule pauses in a hidden tab and under reduced motion or visitor pause.
 - `src/ui/NeonCursor.tsx` paints the pointer trail in a transparent 2D canvas. The canvas stops redrawing once the trail fades, and the native cursor remains responsible for hit targeting and text selection.
-- `src/scene/Workstation.tsx` builds the desk, monitors' surroundings, PC, and accessories. `src/scene/CoffeeMotion.tsx` draws the steam and coffee surface ripples procedurally. `src/scene/Monitors.tsx` paints the screen graphics and updates their textures when the chapter or demo readout changes.
+- `src/scene/Workstation.tsx` builds the desk, monitors' surroundings, PC, and accessories. `src/scene/GamingChair.tsx` builds the chair and responds to the footer disclosure. `src/scene/CoffeeMotion.tsx` draws the steam and coffee surface ripples procedurally. `src/scene/Monitors.tsx` updates screen textures when the chapter or demo readout changes and loads the mountain photo as Contact approaches.
+- `src/data/deskQuote.ts` selects one quote per page load for `src/scene/QuotePoster.tsx` and the HTML caption in the hero.
 - `src/ui/ProjectArtifact.tsx` owns the interactive exhibits. Their shared readouts live in `src/data/demoReadout.ts`. `src/ui/Works.tsx` opens the native dialog immediately and loads the Markdown renderer on demand.
 - `src/data/profile.ts`, `src/data/credentials.ts`, `src/data/works.ts`, and `src/content/works/` contain the portfolio facts and case studies. The public SAARTHI team repository remains available alongside the résumé repository link.
 - `src/ui/LoadingScreen.tsx`, the Fuji asset directory, the intro CSS block, and the two responsive preload links provide the frozen introduction.

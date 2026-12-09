@@ -12,7 +12,7 @@ deploy/
 *.blend1
 *.blend2
 
-# Local About Sen model and demo art
+# Local source files and archived assets
 /blender/
 /web/public/models/
 /web/public/textures/

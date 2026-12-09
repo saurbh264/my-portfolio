@@ -16,30 +16,19 @@ export const CONTACT = {
   linkedin: 'https://www.linkedin.com/in/saurabhsonkar',
 }
 
-export interface ResumeGroup {
-  heading?: string
-  logo?: string
-  logoImg?: string
-  sub?: string
-  link?: string
-  items?: string[]
-  links?: { id: string; label: string; href: string }[]
-}
-
 export interface ResumeEntry {
+  id: string
   period: string
   place: string
   role?: string
-  logo?: { src: string; alt: string }
   points?: string[]
-  groups?: ResumeGroup[]
 }
 
-// Keep five entries in the order of the model’s camera stops.
 export const RESUME: { title: string; entries: ResumeEntry[] } = {
   title: 'Résumé',
   entries: [
     {
+      id: 'iit-mandi',
       period: 'November 2022 – June 2026',
       place: 'IIT Mandi · Himachal Pradesh',
       role: 'B.Tech in Data Science and Engineering',
@@ -49,6 +38,7 @@ export const RESUME: { title: string; entries: ResumeEntry[] } = {
       ],
     },
     {
+      id: 'isro',
       period: 'June – July 2024',
       place: 'Indian Space Research Organisation',
       role: 'Research Intern · RACS-ISRO · Remote',
@@ -58,6 +48,7 @@ export const RESUME: { title: string; entries: ResumeEntry[] } = {
       ],
     },
     {
+      id: 'tonichi-internship',
       period: 'May – July 2025',
       place: 'Tonichi Insatsu · Tokyo',
       role: 'AI SDE Intern',
@@ -67,6 +58,7 @@ export const RESUME: { title: string; entries: ResumeEntry[] } = {
       ],
     },
     {
+      id: 'leadership',
       period: 'During IIT Mandi · 2022–2026',
       place: 'Teaching and Leadership',
       role: 'IIT Mandi',
@@ -78,6 +70,7 @@ export const RESUME: { title: string; entries: ResumeEntry[] } = {
       ],
     },
     {
+      id: 'tonichi',
       period: 'October 2026 – Present',
       place: 'Tonichi Insatsu · Tokyo',
       role: 'Software Development Engineer I · On-site',

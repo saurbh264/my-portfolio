@@ -67,7 +67,7 @@ export default function Footer() {
         <FooterBug />
       </div>
       <div className="footer-colophon">
-        <a href="https://github.com/dayinji/sen-3d-resume">Original 3D experience by Sen Zheng <span aria-hidden="true">↗</span></a>
+        <small>Fuji intro artwork inspired by Studio Ghibli</small>
         <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
       </div>
     </footer>

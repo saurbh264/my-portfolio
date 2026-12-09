@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useProgress } from '@react-three/drei'
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'framer-motion'
 
 const base = import.meta.env.BASE_URL + 'loader/'
@@ -12,7 +11,6 @@ const timeoutMs = 9000
 
 type IntroProps = {
   ready: boolean
-  progress: number
   reduced: boolean
   onDismiss: () => void
   onArtworkReady: (ready: boolean) => void
@@ -87,7 +85,7 @@ function Cyclist({ moving, onReady, onError }: { moving: boolean; onReady: () =>
   )
 }
 
-function Intro({ ready, progress, reduced, onDismiss, onArtworkReady, onArtworkFailed }: IntroProps) {
+function Intro({ ready, reduced, onDismiss, onArtworkReady, onArtworkFailed }: IntroProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const focusAfterSkip = useRef(false)
   const [landscapeLoaded, setLandscapeLoaded] = useState(false)
@@ -160,14 +158,9 @@ function Intro({ ready, progress, reduced, onDismiss, onArtworkReady, onArtworkF
       </header>
 
       <div className="intro-controls">
-        <div className="intro-status">
-          <div className="intro-status-line">
-            <span>{ready ? 'Portfolio ready' : 'Loading portfolio'}</span>
-            <span aria-hidden="true">{progress}%</span>
-          </div>
-          <div className="intro-progress" role="progressbar" aria-label="Loading portfolio" aria-valuenow={progress}>
-            <motion.span initial={false} animate={{ scaleX: progress / 100 }} transition={{ duration: reduced ? 0 : 0.28 }} />
-          </div>
+        <div className="intro-status" role="status">
+          <span className="intro-status-line">{ready ? 'Portfolio ready' : 'Opening portfolio'}</span>
+          <span className="intro-progress" aria-hidden="true" />
         </div>
         <button type="button" className="intro-skip" onClick={skip}>Skip intro <span aria-hidden="true">↗</span></button>
       </div>
@@ -177,13 +170,9 @@ function Intro({ ready, progress, reduced, onDismiss, onArtworkReady, onArtworkF
 
 export default function LoadingScreen({ sceneReady, onFinished }: { sceneReady: boolean; onFinished: () => void }) {
   const reduced = useReducedMotion() ?? false
-  const progress = useProgress((state) => state.progress)
-  const [peak, setPeak] = useState(0)
   const [open, setOpen] = useState(true)
   const [artworkReady, setArtworkReady] = useState(false)
   const [passFinished, setPassFinished] = useState(false)
-
-  useEffect(() => setPeak((value) => Math.max(value, Math.round(progress))), [progress])
 
   useEffect(() => {
     if (!artworkReady || reduced) return
@@ -206,7 +195,6 @@ export default function LoadingScreen({ sceneReady, onFinished }: { sceneReady: 
         <Intro
           key="fuji"
           ready={sceneReady}
-          progress={sceneReady ? 100 : Math.min(99, peak)}
           reduced={reduced}
           onDismiss={() => setOpen(false)}
           onArtworkReady={setArtworkReady}

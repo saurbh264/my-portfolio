@@ -1,15 +1,18 @@
-import { Component, Suspense, useCallback, useRef, useState, type ReactNode } from 'react'
+import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { motion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import * as THREE from 'three'
+import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
 import Scene from './scene/Scene'
-import NoiseOverlay from './ui/NoiseOverlay'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
 import LoadingScreen from './ui/LoadingScreen'
 import { ABOUT } from './data/profile'
+
+function SceneFallback({ onReady }: { onReady: () => void }) {
+  useEffect(() => onReady(), [onReady])
+  return null
+}
 
 function Hero({ cueOpacity }: { cueOpacity: MotionValue<number> }) {
   const { title, paragraphs } = ABOUT
@@ -75,6 +78,7 @@ export default function App() {
   const [readyToOpen, setReadyToOpen] = useState(false)
   const [introFinished, setIntroFinished] = useState(false)
   const onSceneReady = useCallback(() => setReadyToOpen(true), [])
+  const reducedMotion = useReducedMotion()
   const { scrollY } = useScroll()
   // Darken the scene as the works section moves from the viewport bottom to its center.
   const worksRef = useRef(null)
@@ -87,7 +91,6 @@ export default function App() {
     [0, 1],
     ['rgba(8, 11, 18, 0)', 'rgba(8, 11, 18, 0.41)']
   )
-  const grainOpacity = useTransform(worksProgress, [0, 1], [1, 0.17])
   // Darken the 3D scene behind the résumé as the hero scrolls away.
   const scrimOpacity = useTransform(scrollY, [0, 520], [0, 0.4])
   // Fade the scroll cue as the visitor leaves the hero.
@@ -102,22 +105,20 @@ export default function App() {
     <>
       <LoadingScreen sceneReady={readyToOpen} onFinished={() => setIntroFinished(true)} />
 
-      <SceneBoundary onFailure={onSceneReady}>
-        <div className="scene-bg">
+      <div className="scene-bg" aria-hidden="true">
+        <SceneBoundary onFailure={onSceneReady}>
           <Canvas
-            frameloop={introFinished ? 'always' : 'demand'}
-            shadows={{ type: THREE.PCFShadowMap }}
+            frameloop={introFinished && !reducedMotion ? 'always' : 'demand'}
             dpr={[1, 1.5]}
-            camera={{ position: [0, 5, 19], fov: 39, near: 0.1, far: 500 }}
-            gl={{ antialias: false, stencil: false, depth: true, toneMapping: THREE.ACESFilmicToneMapping }}
+            gl={{ antialias: false, alpha: false, depth: false, stencil: false }}
+            fallback={<SceneFallback onReady={onSceneReady} />}
           >
-            <color attach="background" args={['#0a0e16']} />
             <Suspense fallback={null}>
               <Scene onReady={onSceneReady} />
             </Suspense>
           </Canvas>
-        </div>
-      </SceneBoundary>
+        </SceneBoundary>
+      </div>
 
       <motion.div className="scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
 
@@ -143,8 +144,6 @@ export default function App() {
         <div className="hero-meta hm-bl">{ABOUT.interests}</div>
         <div className="hero-meta hm-right">{ABOUT.location}</div>
       </motion.div>
-
-      {introFinished && <NoiseOverlay opacity={grainOpacity} />}
 
       <main className="content">
         <Hero cueOpacity={cueOpacity} />

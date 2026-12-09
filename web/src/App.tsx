@@ -1,59 +1,54 @@
-import { Component, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'framer-motion'
-import Scene from './scene/Scene'
+import { Component, lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
+import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import Resume from './ui/Resume'
 import Works from './ui/Works'
 import Credentials from './ui/Credentials'
 import Footer from './ui/Footer'
 import LoadingScreen from './ui/LoadingScreen'
 import { ABOUT } from './data/profile'
+import './workstation.css'
 
-function SceneFallback({ onReady }: { onReady: () => void }) {
-  useEffect(() => onReady(), [onReady])
-  return null
+const Scene = lazy(() => import('./scene/Scene'))
+const travelMode = '(min-width: 961px) and (min-height: 600px) and (min-aspect-ratio: 113/100)'
+const surnameAt = ABOUT.name.lastIndexOf(' ')
+const finishIntro = () => {}
+
+function subscribeToTravel(callback: () => void) {
+  const mode = window.matchMedia(travelMode)
+  mode.addEventListener('change', callback)
+  return () => mode.removeEventListener('change', callback)
 }
 
-function Hero({ cueOpacity }: { cueOpacity: MotionValue<number> }) {
-  const { title, paragraphs } = ABOUT
-  const aboutRef = useRef(null)
-  // Start the transition when the About section reaches 60vh.
-  const { scrollYProgress } = useScroll({
-    target: aboutRef,
-    offset: ['start 0.6', 'start start'],
-  })
-  // Fade out once the top of the About section reaches 30vh.
-  const blur = useTransform(scrollYProgress, [0, 0.5], ['blur(0px)', 'blur(16px)'])
-  const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0])
-  // Move the title faster than the body and increase its letter spacing.
-  const titleY = useTransform(scrollYProgress, [0, 1], [0, -96])
-  const bodyY = useTransform(scrollYProgress, [0, 1], [0, -52])
-  const titleSpacing = useTransform(scrollYProgress, [0, 1], ['0.01em', '0.42em'])
+function allowsTravel() {
+  return window.matchMedia(travelMode).matches
+}
+
+function Hero({ innerRef, travel }: { innerRef: Ref<HTMLElement>; travel: boolean }) {
   return (
-    <section className="hero" id="top" tabIndex={-1}>
-      <motion.div
-        className="about"
-        ref={aboutRef}
-        style={{ filter: blur, opacity }}
-      >
-        {/* Keep the entrance animation inside the scroll-driven opacity wrapper. */}
-        <div className="about-intro">
-          <motion.h1 className="about-title" style={{ y: titleY, letterSpacing: titleSpacing }}>
-            {title}
-          </motion.h1>
-          {paragraphs.map((p, i) => (
-            <motion.p key={i} className="about-body" style={{ y: bodyY }}>
-              {p}
-            </motion.p>
-          ))}
+    <section className="setup-hero" ref={innerRef} data-travel={travel} id="top" tabIndex={-1}>
+      <div className="setup-hero-frame">
+        <header className="setup-header">
+          <a className="setup-wordmark" href="#top" aria-label="The Setup, back to top">
+            <span className="setup-glyph" aria-hidden="true"><i /><i /><i /></span>
+            The Setup
+          </a>
+          <nav aria-label="Portfolio">
+            <a href="#projects">Selected work</a>
+            <a href="#contact">Contact</a>
+          </nav>
+        </header>
+        <div className="setup-identity">
+          <p className="setup-location">{ABOUT.location}</p>
+          <h1>{ABOUT.name.slice(0, surnameAt)} <span>{ABOUT.name.slice(surnameAt + 1)}</span></h1>
+          <p className="setup-role">{ABOUT.role}</p>
+          {ABOUT.paragraphs.map((paragraph) => <p className="setup-bio" key={paragraph}>{paragraph}</p>)}
+          <a className="setup-action" href="#resume">View résumé <span aria-hidden="true">↓</span></a>
         </div>
-      </motion.div>
-      <motion.div className="scroll-cue" style={{ opacity: cueOpacity }} aria-hidden="true">
-        <span className="scroll-cue-label">SCROLL</span>
-        <span className="scroll-cue-track">
-          <span className="scroll-cue-dot" />
-        </span>
-      </motion.div>
+        <div className="setup-caption">
+          <span>{ABOUT.edition}</span>
+          <span>{ABOUT.interests}</span>
+        </div>
+      </div>
     </section>
   )
 }
@@ -75,78 +70,52 @@ class SceneBoundary extends Component<{ children: ReactNode; onFailure: () => vo
 }
 
 export default function App() {
-  const [readyToOpen, setReadyToOpen] = useState(false)
-  const [introFinished, setIntroFinished] = useState(false)
-  const onSceneReady = useCallback(() => setReadyToOpen(true), [])
+  const [sceneStatus, setSceneStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const onSceneReady = useCallback(() => setSceneStatus((status) => status === 'failed' ? status : 'ready'), [])
+  const onSceneFailure = useCallback(() => setSceneStatus('failed'), [])
   const reducedMotion = useReducedMotion()
-  const { scrollY } = useScroll()
-  // Darken the scene as the works section moves from the viewport bottom to its center.
-  const worksRef = useRef(null)
+  const wide = useSyncExternalStore(subscribeToTravel, allowsTravel)
+  const travel = wide && !reducedMotion && sceneStatus === 'ready'
+
+  const heroRef = useRef<HTMLElement>(null)
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  })
+  const cameraProgress = useTransform(heroProgress, [0.17, 0.67], [0, travel ? 1 : 0])
+  const heroShade = useTransform(heroProgress, [0.37, 0.63], [1, 0])
+  const roomDim = useTransform(heroProgress, travel ? [0.59, 0.86] : [0.63, 1], [0, 1])
+  const railOpacity = useTransform(heroProgress, [0.83, 1], [0, 1])
+  const worksRef = useRef<HTMLElement>(null)
   const { scrollYProgress: worksProgress } = useScroll({
     target: worksRef,
     offset: ['start end', 'start center'],
   })
-  const fogBg = useTransform(
-    worksProgress,
-    [0, 1],
-    ['rgba(8, 11, 18, 0)', 'rgba(8, 11, 18, 0.41)']
-  )
-  // Darken the 3D scene behind the résumé as the hero scrolls away.
-  const scrimOpacity = useTransform(scrollY, [0, 520], [0, 0.4])
-  // Fade the scroll cue as the visitor leaves the hero.
-  const cueOpacity = useTransform(scrollY, [0, 160], [1, 0])
-  // Fade in the frosted rail behind the résumé.
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800
-  const railOpacity = useTransform(scrollY, [vh * 0.5, vh * 1.1], [0, 1])
-  // Fade the hero frame and its corner labels on scroll.
-  const heroChromeOpacity = useTransform(scrollY, [0, 280], [1, 0])
+  const fogBg = useTransform(worksProgress, [0, 1], ['rgba(8, 11, 18, 0)', 'rgba(8, 11, 18, 0.41)'])
 
   return (
     <>
-      <LoadingScreen sceneReady={readyToOpen} onFinished={() => setIntroFinished(true)} />
+      <LoadingScreen sceneReady={sceneStatus !== 'loading'} onFinished={finishIntro} />
 
-      <div className="scene-bg" aria-hidden="true">
-        <SceneBoundary onFailure={onSceneReady}>
-          <Canvas
-            frameloop={introFinished && !reducedMotion ? 'always' : 'demand'}
-            dpr={[1, 1.5]}
-            gl={{ antialias: false, alpha: false, depth: false, stencil: false }}
-            fallback={<SceneFallback onReady={onSceneReady} />}
-          >
-            <Suspense fallback={null}>
-              <Scene onReady={onSceneReady} />
-            </Suspense>
-          </Canvas>
-        </SceneBoundary>
+      <div className="setup-stage" data-scene={sceneStatus} aria-hidden="true">
+        <div className="setup-fallback"><i /><i /><i /></div>
+        {sceneStatus !== 'failed' && (
+          <div className="setup-render">
+            <SceneBoundary onFailure={onSceneFailure}>
+              <Suspense fallback={null}>
+                <Scene progress={cameraProgress} onReady={onSceneReady} onFailure={onSceneFailure} />
+              </Suspense>
+            </SceneBoundary>
+          </div>
+        )}
       </div>
+      <motion.div className="setup-hero-shade" style={travel ? { opacity: heroShade } : undefined} aria-hidden="true" />
+      <motion.div className="setup-reading-shade" style={reducedMotion ? { opacity: 0 } : { opacity: roomDim }} aria-hidden="true" />
+      <motion.div className="stage-fog" style={{ background: fogBg }} aria-hidden="true" />
+      <motion.div className="glass-rail" style={reducedMotion ? { opacity: 0 } : { opacity: railOpacity }} aria-hidden="true" />
 
-      <motion.div className="scrim" style={{ opacity: scrimOpacity }} aria-hidden="true" />
-
-      <motion.div
-        className="stage-fog"
-        style={{ background: fogBg }}
-        aria-hidden="true"
-      />
-
-      <motion.div className="glass-rail" style={{ opacity: railOpacity }} aria-hidden="true" />
-
-      <motion.div className="hero-chrome" style={{ opacity: heroChromeOpacity }} aria-hidden="true">
-        <div className="hero-frame" />
-        <span className="hero-mark tl">+</span>
-        <span className="hero-mark tr">+</span>
-        <span className="hero-mark bl">+</span>
-        <span className="hero-mark br">+</span>
-        <div className="hero-meta hm-tl">
-          <span className="hm-name">{ABOUT.name}</span>
-          <span>{ABOUT.role}</span>
-        </div>
-        <div className="hero-meta hm-tr">{ABOUT.edition}</div>
-        <div className="hero-meta hm-bl">{ABOUT.interests}</div>
-        <div className="hero-meta hm-right">{ABOUT.location}</div>
-      </motion.div>
-
-      <main className="content">
-        <Hero cueOpacity={cueOpacity} />
+      <main className="content" data-reduced={Boolean(reducedMotion)}>
+        <Hero innerRef={heroRef} travel={travel} />
         <Resume />
         <Works innerRef={worksRef} />
         <Credentials />
